@@ -38,14 +38,14 @@ if (Obj[key] !== undefined) {
 
 ```js
 // 校验是否全是汉字
-const nameReg = /^[\u4E00-\u9FA5]+$/
+const chineseReg = /^[\u4E00-\u9FA5]+$/
 
 // 校验是否全是汉字或字母
-const nameReg = /^[\u0391-\uFFE5A-Za-z]+$/
+const nameReg = /^[\u4E00-\u9FA5A-Za-z]+$/
 
 const originName = '斯蒂芬·库里'
 const name = originName.replace(/·/g, '') // 去除姓名中所有的点（·）
-if (!this.nameReg.test(name)) { // 校验是否全部是汉字
+if (!nameReg.test(name)) { // 校验是否全部是汉字或字母
   this.errTxt = `姓名只能包含汉字和点（·）`
 } else {
   this.errTxt = ''
@@ -55,7 +55,7 @@ if (!this.nameReg.test(name)) { // 校验是否全部是汉字
 this.formatContent('asdsad;;;阿萨德？？？')
 formatContent (value) {
   // value = value.replace(/[\u4e00-\u9fa5]/g, '') // 过滤所有汉字
-  const str = value.replace(/[^x00-\xff]/g, '') // 过滤所有汉字和中文字符
+  const str = value.replace(/[^\x00-\xff]/g, '') // 过滤所有汉字和中文字符
   const len = str.length // 英文字符的长度
   console.log('value:', value, value.length * 2 - len)
 }
@@ -72,7 +72,7 @@ formatContent (value) {
   placeholder="请输入" />
 ```
 
-*只能输入数字和小数点后两位，且不能是0开头*
+*只能输入数字和小数点后两位，且不能是 `0` 开头*
 
 ```js
 formatNum (value) {
@@ -86,7 +86,7 @@ formatNum (value) {
 }
 ```
 
-*输入整数位不能超过9位，小数位不能超过4位，只能输入数字和小数点后两位，且不能是0开头*
+*输入整数位不能超过 `9` 位，小数位不能超过 `4` 位，只能输入数字和小数点后两位，且不能是 `0` 开头*
 
 ```js
 formatNum (value) {
@@ -164,9 +164,8 @@ h1 > strong {
 
 ```css
 /*
-  即选择h1标签下，第一个子元素是strong标签的
-  第二个<h1>第一个子元素是<em>所以<strong>元素不受影响
-  选择所有父级是 <h1> 元素的 <strong> 元素
+  选中所有直接父元素是 <h1> 的 <strong> 元素
+  第二个 <h1> 里的 <strong> 被 <em> 包裹，父元素是 <em>，所以不受影响
 */
 h1 > strong {
   color: red;
@@ -223,10 +222,13 @@ var endTimestamp = new Date(dateTimestamp).setHours(23, 59, 59, 999)
 <div class="str">{{ str }}</div>
 ```
 
-```css
+```js
 const str = 'hello \n world'
+```
+
+```css
 .str {
-  white-space: pre; // 或者 pre-wrap;  pre-line;
+  white-space: pre; /* 或者 pre-wrap、pre-line */
 }
 ```
 
@@ -235,7 +237,7 @@ const str = 'hello \n world'
 属性值 | 描述
 -- | --
 `normal` | 默认。连续的空白符会被合并，换行符会被当作空白符来处理。换行在填充「行框盒子 (line boxes)」时是必要。
-`nowrap` | 和 normal 一样，连续的空白符会被合并。但文本内的换行无效。
+`nowrap` | 和 `normal` 一样，连续的空白符会被合并。但文本内的换行无效。
 `pre` | 连续的空白符会被保留。在遇到换行符或者 `<br>` 元素时才会换行。
 `pre-wrap` | 连续的空白符会被保留。在遇到换行符或者 `<br> `元素，或者需要为了填充「行框盒子 (line boxes)」时才会换行。
 `pre-line` | 连续的空白符会被合并。在遇到换行符或者 `<br>` 元素，或者需要为了填充「行框盒子 (line boxes)」时会换行。
@@ -299,7 +301,7 @@ let style = window.getComputedStyle(elem1, null)
 
 ### defaultView
 
-<br>在许多在线的演示代码中，`getComputedStyle` 是通过 `document.defaultView` 对象来调用的。大部分情况下，这是不需要的，因为可以直接通过window对象调用。但有一种情况，你必需要使用 `defaultView`,  那是在firefox3.6上访问子框架内的样式 。
+<br>在许多在线的演示代码中，`getComputedStyle` 是通过 `document.defaultView` 对象来调用的。大部分情况下，这是不需要的，因为可以直接通过 `window` 对象调用。但有一种情况，你必需要使用 `defaultView`,  那是在firefox3.6上访问子框架内的样式 。
 
 ### 注意：
 

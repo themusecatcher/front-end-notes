@@ -7,18 +7,19 @@
 ```scss
 @use 'sass:map';
 
+// 颜色值不要加引号，否则编译产物会输出 color: "#333" 这类无效值
 $themes: (
   'light': (
-    textColor: '#333',
-    bgColor: '#fff'
+    textColor: #333,
+    bgColor: #fff
   ),
   'dark': (
-    textColor: '#fff',
-    bgColor: '#333'
+    textColor: #fff,
+    bgColor: #333
   ),
   'gray': (
-    textColor: '#666',
-    bgColor: '#eee'
+    textColor: #666,
+    bgColor: #eee
   )
 );
 
@@ -53,16 +54,16 @@ $curTheme: '';
   font-size: 12px;
 }
 html[data-theme=light] .container {
-  color: "#333";
-  background-color: "#fff";
+  color: #333;
+  background-color: #fff;
 }
 html[data-theme=dark] .container {
-  color: "#fff";
-  background-color: "#333";
+  color: #fff;
+  background-color: #333;
 }
 html[data-theme=gray] .container {
-  color: "#666";
-  background-color: "#eee";
+  color: #666;
+  background-color: #eee;
 }
 ```
 
@@ -70,7 +71,7 @@ html[data-theme=gray] .container {
 
 它们的主要区别在于**书写风格**。
 - **SCSS**（Sassy CSS）：是 `Sass` 的**新语法**，写法与原生 `CSS` **几乎完全一样**，使用花括号 `{}` 和分号 `;`。
-- **Sass**（缩进语法）：是 `Sass` 的**原始语法**，使用**缩进**和换行来代替花括号和分号，更加简洁。
+- **Sass**（缩进语法）：是 `Sass` 的**原始语法**，使用**缩进**和**换行**来代替花括号和分号，更加简洁。
 
 ### 详细对比
 

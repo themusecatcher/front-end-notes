@@ -78,7 +78,7 @@
   - 轻松实现垂直居中、等分空间、自适应排列。  
   - 代码简洁，维护方便。  
 - **缺点**：  
-  - 旧版本浏览器（如 IE 10 以下）不支持。  
+  - 旧版本浏览器（如 `IE10` 以下）不支持。  
 
 #### **适用场景**
 
@@ -88,8 +88,19 @@
 
 #### **原理**
 
-- **Rem**：相对于根元素（`<html>`）的字体大小。
-- **Em**：相对于父元素的字体大小。
+- **Rem**：相对于根元素（`<html>`）的字体大小，`<html>` 未显式设置 `font-size` 时取浏览器默认值 `16px`（即 `1rem = 16px`）。
+- **Em**：基准是**当前元素自身的 `font-size`**。用在 `font-size` 属性上时，基准是父元素继承来的字体大小；用在 `width` / `margin` / `padding` / `line-height` 等属性上时，基准是元素自身已计算出的 `font-size`。
+- **Em 的累积性**：`em` 嵌套使用时，`font-size` 会逐级叠加，同一句 `font-size: 0.9em` 在多层嵌套里会层层缩小（`16px → 14.4px → 12.96px`），这也是整体等比缩放场景更推荐 `rem` 的原因。
+
+```css
+.parent {
+  font-size: 20px;
+}
+.child {
+  font-size: 1.5em; /* 1.5 × 20 = 30px，基准是父元素 */
+  margin: 2em; /* 2 × 30 = 60px，基准是元素自身 */
+}
+```
 
 通过动态调整根字体大小，实现整体布局等比缩放。
 
@@ -98,20 +109,22 @@
 1. **动态设置根字体大小**：
 
 ```js
-// 设计稿宽度为 750px，1rem = 100px（方便计算）
-document.documentElement.style.fontSize = (window.innerWidth / 7.5) + 'px'
+// 设计稿宽度 750px，约定「1rem = 屏幕宽度 / 10」
+// 即 750px 屏下 1rem = 75px，与下面 postcss-pxtorem 的 rootValue: 75 保持一致
+function setRootFontSize () {
+  document.documentElement.style.fontSize = (window.innerWidth / 10) + 'px'
+}
+setRootFontSize()
 // 监听窗口变化重新计算
-window.addEventListener('resize', () => {
-  document.documentElement.style.fontSize = (window.innerWidth / 7.5) + 'px'
-})
+window.addEventListener('resize', setRootFontSize)
 ```
 
-2. **CSS 中使用 Rem**：
+2. **CSS 中使用 Rem**（按「`1rem` = 设计稿宽度 / `10` = `75px`」换算）：
 
 ```css
 .box {
-  width: 3.75rem; /* 750px 设计稿中 375px → 3.75rem */
-  font-size: 0.24rem; /* 24px → 0.24rem */
+  width: 5rem; /* 750px 设计稿中 375px → 375 / 75 = 5rem */
+  font-size: 0.32rem; /* 24px → 24 / 75 = 0.32rem */
 }
 ```
 
@@ -139,13 +152,13 @@ export default defineConfig(({ command, mode }: ConfigEnv): UserConfig => {
       postcss: {
         plugins: [
           pxtorem({
-            rootValue: 75, // 类型：Number | Function；根元素字体大小，默认 16，一般设置为设计稿尺寸 viewWidth 的 1/10（750 => 75 / 375 => 37.5）
+            rootValue: 75, // 类型：Number | Function；根元素字体大小，默认 16，需与 html 实际 font-size 一致（750 设计稿 => 75 / 375 设计稿 => 37.5）
             unitPrecision: 5, // 类型：Number；rem 单位允许的小数位数，默认 5
             propList: ['*'], // 类型：Array，需要将 px 单位转换为 rem 单位的属性列表，默认 ['font', 'font-size', 'line-height', 'letter-spacing']
             selectorBlackList: [] // 类型：Array，需要忽略的选择器列表，不会转换 px 单位，默认 []
             replace: true, // 类型：Boolean，默认 true
             exclude: (file: any) => { // 类型：String | Regexp | Function，要忽略并保持 px 单位的文件路径，默认 /node_modules/i
-              if (file.includes('h5'))) {
+              if (file.includes('h5')) {
                 // 将所有包含 h5 目录中的文件 px 单位转换为 rem 单位
                 return false
               }
@@ -164,7 +177,7 @@ export default defineConfig(({ command, mode }: ConfigEnv): UserConfig => {
 - **优点**：
 
   - 精确等比缩放，适配不同分辨率。  
-  - 兼容性好（支持到 IE9）。  
+  - 兼容性好（支持到 `IE9`）。  
 - **缺点**：
 
   - 需动态计算根字体大小（可能引起页面抖动）。  
@@ -177,7 +190,7 @@ export default defineConfig(({ command, mode }: ConfigEnv): UserConfig => {
 
 #### **原理**
 
-- **vw**：视口宽度的 `1%`（`1vw = 屏幕宽度的 1/100`）。  
+- **vw**：视口宽度的 `1%`（`1vw = 视口宽度的 1/100`）。  
 - **vh**：视口高度的 `1%`。  
 直接基于视口尺寸进行布局，无需 `JavaScript` 动态计算。
 
@@ -337,13 +350,13 @@ export default defineConfig(({ command, mode }: ConfigEnv): UserConfig => {
       postcss: {
         plugins: [
           pxtorem({
-            rootValue: 75, // 类型：Number | Function；根元素字体大小，默认 16，一般设置为设计稿尺寸 viewWidth 的 1/10（750 => 75 / 375 => 37.5）
+            rootValue: 75, // 类型：Number | Function；根元素字体大小，默认 16，需与 html 实际 font-size 一致（750 设计稿 => 75 / 375 设计稿 => 37.5）
             unitPrecision: 5, // 类型：Number；rem 单位允许的小数位数，默认 5
             propList: ['*'], // 类型：Array，需要将 px 单位转换为 rem 单位的属性列表，默认 ['font', 'font-size', 'line-height', 'letter-spacing']
             selectorBlackList: [] // 类型：Array，需要忽略的选择器列表，不会转换 px 单位，默认 []
             replace: true, // 类型：Boolean，默认 true
             exclude: (file: any) => { // 类型：String | Regexp | Function，要忽略并保持 px 单位的文件路径，默认 /node_modules/i
-              if (file.includes('h5'))) {
+              if (file.includes('h5')) {
                 // 将所有包含 h5 目录中的文件 px 单位转换为 rem 单位
                 return false
               }

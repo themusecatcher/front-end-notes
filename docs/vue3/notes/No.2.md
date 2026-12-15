@@ -14,7 +14,14 @@
 
 ## `v-for` 与 `v-if​`
 
-当它们同时存在于一个节点上时，`v-if` 比 `v-for` 的优先级更高。这意味着 `v-if` 的条件将无法访问到 `v-for` 作用域内定义的变量别名：
+> **两者的优先级在 Vue 2 与 Vue 3 中是相反的**，这是跨版本最容易踩的坑之一：
+>
+> - **Vue 2**：`v-for` 优先级更高。列表先展开、`v-if` 在每个循环项内逐项判断，因此 `v-if` **能**访问 `v-for` 的变量别名（下面的报错示例在 Vue 2 中不会报错），代价是即使大部分项都不需要渲染也要先跑一遍循环。
+> - **Vue 3**：`v-if` 优先级更高。先判断条件、为真才渲染列表，因此 `v-if` **无法**访问 `v-for` 的变量别名（本章以下内容均为 Vue 3 行为）。
+>
+> 从 `Vue 2` 迁移到 `Vue 3` 时，依赖旧优先级的模板需要一并调整；`@vue/compat` 可通过 `COMPILER_V_IF_V_FOR_PRECEDENCE` 配置项恢复 `Vue 2` 的行为。
+
+在 `Vue 3` 中，当它们同时存在于一个节点上时，`v-if` 比 `v-for` 的优先级更高。这意味着 `v-if` 的条件将无法访问到 `v-for` 作用域内定义的变量别名：
 
 ```vue
 <!--
@@ -53,10 +60,10 @@
 > Vue 2 使用基于 ES5 的 `Object.defineProperty` 来实现响应式系统，这个方法只是众多基本方法之一，在拦截上功能很局限，只能拦截对已有属性的读写。这个方法把传入 `data` 选项的 `JavaScript` 对象所有 `property` 转为 `getter` 和 `setter`，从而让 `Vue` 能够追踪依赖，在 `property` 被访问和修改时通知变更。
 
 1. **基于 `Object.defineProperty`**：`Vue 2` 在初始化时会递归遍历数据对象的所有属性，并对每个属性使用 `Object.defineProperty` 来添加 `getter` 和 `setter` 拦截器。当属性被访问（`getter` 被调用）或修改（`setter` 被调用）时，`Vue` 可以知道并作出相应的处理。
-2. **数组的响应式处理**：由于 `Object.defineProperty` 不能检测到**数组索引**和**长度**的变化，`Vue 2` 通过重写数组原型的方法（如 `push`、`pop`、`splice` 等）来实现数组的响应式。
+2. **数组的响应式处理**：`Object.defineProperty` 侦测不到索引和长度的变化，`Vue 2` 改为**拦截并重写**数组的 `7` 个变更方法（`push`、`pop`、`shift`、`unshift`、`splice`、`sort`、`reverse`），调用后手动通知更新。它只给被观测的数组挂了这层拦截，并未修改全局 `Array.prototype`；因此 `arr[0] = x` 要用 `Vue.set`，删除索引要用 `Vue.delete`，`arr.length = 0` 要写成 `arr.splice(0)`。
 3. **属性添加和删除的局限**：`Vue 2` 的响应式系统**无法检测到对象属性的添加或删除**。为了解决这个问题，`Vue` 提供了全局方法 `Vue.set` 来确保新属性也是响应式的。
 4. **深度监听**：`Vue 2` 需要递归地对每个嵌套对象进行 `Object.defineProperty` 处理，这可能会对性能产生影响。
-5. **兼容性问题**： 由于 `Object.defineProperty` 是 ES5 的特性，因此支持 `IE9+`
+5. **兼容性问题**： 由于 `Object.defineProperty` 是 `ES5` 的特性，因此支持 `IE9+`
 
 - [`Object.defineProperty()`](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/Object/defineProperty)（algorithm/Object.property.js）
   该方法会直接在一个对象上定义一个新属性，或者修改一个对象的现有属性，并返回此对象。
@@ -87,7 +94,7 @@ function defineProperty (obj, key, val) {
     },
     set (newVal) {
       if (typeof newVal === 'object') {
-        Observer(key)
+        Observer(newVal) // 递归观测新值，而不是属性名
       }
       console.log(`${key}属性被修改为${newVal}了`)
       val = newVal
@@ -119,17 +126,17 @@ console.log(player.career.height) // 190
 
 ### [Vue 3 的响应式原理](https://cn.vuejs.org/guide/extras/reactivity-in-depth.html)
 
-> Vue 3 引入了基于 ES6 的 `Proxy` 作为实现响应式系统的主要方式。`Proxy` 可以拦截和重定义对象的基本方法（所有的基本操作方法），基于 Proxy 实现响应式，代理整个对象。
+> `Vue 3` 引入了基于 `ES6` 的 `Proxy` 作为实现响应式系统的主要方式。`Proxy` 可以拦截和重定义对象的基本方法（所有的基本操作方法），基于 `Proxy` 实现响应式，代理整个对象。
 
 1. **基于 `Proxy` 和 `Reflect`**：`Vue 3` 使用 `Proxy` 来创建一个响应式对象，可以拦截和重定义对象的基本方法（所有的基本操作方法）。`Proxy` 可以拦截对象的几乎所有操作，包括属性的读取、设置、删除等，而 `Reflect` API 提供了与操作对象属性相关的操作，如 `Reflect.get` 和 `Reflect.set`。
 
-2. **原生支持数组**：与 `Vue2` 不同，`Vue3` 不需要重写数组原型，因为 `Proxy` 可以原生地拦截数组的各种操作。
+2. **原生支持数组**：与 `Vue2` 不同，`Vue3` 不需要拦截数组方法，因为 `Proxy` 可以直接拦截数组的各种操作：下标读写、`length` 变化，以及 `push`、`pop`、`shift`、`unshift`、`splice`、`sort`、`reverse` 等数组方法（它们内部对索引和 `length` 的修改同样会经过代理被捕获）。
 
 3. **属性添加和删除的支持**：`Proxy` **可以检测到对象属性的添加和删除**，这意味着 `Vue3` 可以在不使用 `Vue.set` 的情况下，自动使新属性变为响应式。
 
 4. **性能优化**：`Vue3` 的响应式系统在性能上进行了优化，包括批量处理依赖项和缓存，减少了不必要的依赖收集和更新。
 
-5. **兼容性问题**：由于 `Proxy` 是 `ES6` 的特性，`Vue3` 不能在不支持 `Proxy` 的环境中运行（如 `IE11` 之前的浏览器）。不过，`Vue3` 提供了兼容构建版本，可以在不支持 `Proxy` 的环境中使用。
+5. **兼容性问题**：由于 `Proxy` 是 `ES6` 的特性且**无法被 polyfill**，`Vue3` 不能在不支持 `Proxy` 的环境中运行（如 `IE11` 及更早浏览器）。`Vue 3` 早期曾计划通过兼容构建支持 `IE11`，但**该计划已取消**，官方明确 `Vue 3` 不支持 `IE11`。
 
 总结来说，`Vue3` 的响应式系统在功能和性能上都有显著的提升，但同时也带来了对现代浏览器环境的要求。开发者需要根据项目需求和目标用户的浏览器使用情况来选择合适的 `Vue` 版本。
 
@@ -190,7 +197,7 @@ const reactiveData = createReactiveObject(player)
 console.log('reactiveData:', reactiveData) // { name: 'Curry', age: 34, career: { sports: 'basketball' } }
 
 // 访问响应式数据name
-console.log('name:', reactiveData.name) // curry
+console.log('name:', reactiveData.name) // Curry
 
 // 修改响应式数据
 reactiveData.name = 'Stephen' // 输出: "'name' changed to 'Stephen'"
@@ -203,6 +210,50 @@ console.log('reactiveData:', reactiveData)
 delete reactiveData.career.sports // 输出: "'sports' has been deleted"
 console.log('reactiveData:', reactiveData)
 ```
+
+### polyfill 最核心的理解
+
+可以记这三句话：
+
+1. `polyfill` 是运行时执行的兼容补丁：它不改写源码语法，而是在运行期补上一段旧环境能跑的代码，把缺失的接口实现出来。
+2. 语法降级靠编译（`?.`、箭头函数交给 `Babel` 转译），`API` 缺失才靠 `polyfill`（`Promise`、`Array.prototype.includes` 等内置对象/方法）。
+3. `polyfill` 不是万能等价实现：它尽力对齐标准语义，但受旧环境能力所限，存在补不了和补不全两种情况。
+
+所以理解 `polyfill` 的关键不是“兼容旧浏览器”这个大词，而是：
+
+> 先检测某个运行时能力是否存在；不存在就用旧能力模拟一个符合标准接口的实现；让业务代码无感使用新 `API`。
+
+两点容易被忽略的前提：
+
+- **补不了**：能补的前提是这项能力可以用旧环境的语法和 `API` 复现。依赖引擎内部方法（`Proxy` 拦截的 `[[Get]]`/`[[Set]]`）、新语法（`?.` 只能转译）、或底层能力与数据（`WeakRef`、完整的 `Intl` 语言数据）的，`polyfill` 无能为力——`Vue 3` 不支持 `IE11` 正是卡在 `Proxy` 上。
+- **补不全**：`Symbol` 的 `polyfill` 造不出真正的原始类型唯一值（`typeof` 结果都不同），`WeakMap` 的 `polyfill` 拿不到真弱引用（键值不会随对象被回收），体积与性能也低于原生实现。所以“无感”是目标，不是保证。
+
+### polyfill 与 core-js 的关系
+
+`core-js` 只覆盖“`ES` 内置对象/方法”这一档，不等于 `polyfill` 的全部：
+
+| 缺失类型 | 典型手段 |
+| --- | --- |
+| `ES` 内置对象/方法（`Promise`、`Symbol`、`Map`、`Array.prototype.includes`） | `core-js`；库开发用 `core-js-pure`，不污染全局 |
+| `async`/`generator` 的运行时支持 | `regenerator-runtime` / `@babel/runtime` |
+| Web API（`fetch`、`IntersectionObserver`、`ResizeObserver`、`AbortController`） | `whatwg-fetch`、`intersection-observer`、`resize-observer-polyfill`、`abortcontroller-polyfill` 等单包 |
+| `Node` 与浏览器的运行时差异 | `node-fetch`、`undici` 一类 ponyfill，只在服务端用，别打进浏览器包 |
+| 新 `CSS` 特性 | `PostCSS`（`postcss-preset-env`/`autoprefixer`）在构建期处理，`JS` 补不了布局与样式语义 |
+| 目标浏览器本来就支持 | 什么都不用加，`Vite` 默认不注入 `polyfill`，只按 `build.target` 做语法降级 |
+
+常见接法：`@babel/preset-env` 配 `useBuiltIns: 'usage'`/`'entry'` 加 `corejs` 版本，由 `core-js-compat` 按目标浏览器算出需要的模块；库作者用 `core-js-pure` 或 `@babel/runtime-corejs3`，把注入权交还给宿主应用。
+
+### polyfill 实战注意点
+
+1. **加载顺序**：`polyfill` 必须先于使用它的代码执行。`useBuiltIns: 'entry'` 时 `import` 放在入口最顶部，放进异步 `chunk` 等于没补。
+2. **`usage` 有漏网场景**：`Babel` 只分析它转译过的文件，`node_modules`、动态属性访问（`obj[key]`）、`in` 判断、部分隐式 `Symbol.iterator` 用法都可能漏。核心 `API` 建议用 `entry` 显式兜底。
+3. **版本要精确对齐**：`useBuiltIns` 要求 `corejs` 写具体小版本（如 `'3.37'`），对不上会告警，或注入目标环境并不需要的模块。
+4. **库不要自带 `polyfill`**：宿主页面出现多份 `core-js` 会互相覆盖（典型报错 `Cannot redefine property`），库只声明所需能力即可。
+5. **“存在”不等于“正确”**：`Array.prototype.sort` 在 `Chrome 70`、`Safari 10.1` 之前都不稳定，`Object.assign` 在 `Safari 8/9` 上行为有偏差，特性检测只看构造器在不在会漏掉这类问题。
+6. **测试环境容易假绿**：`Jest`/`jsdom` 自带较新 `API`，本地全绿真机却崩；反过来 jsdom 也可能缺 `TextEncoder`、`ResizeObserver`，需要手动补。
+7. **别用公共 CDN 动态下发**：`polyfill.io` 2024 年被投毒波及大量站点，按 `UA` 下发的思路可以保留，但必须自托管或走可信镜像。
+8. **真正的解法是抬目标**：`polyfill` 是 `JS` 实现，体积与性能都劣于原生；`browserslist`/`build.target` 允许时，删掉 `polyfill` 比优化它收益更大。
+9. **严格 `CSP` 会拦**：部分 `shim` 依赖 `eval`/`new Function`，在强制 `Content-Security-Policy` 的页面里直接不可用。
 
 ## [Reflect](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/Reflect)
 
@@ -353,6 +404,7 @@ console.log(proxy2.c)
 // get2 b
 // 3
 ```
+
 ## vue3 登录拦截与跳转相关
 
 - 登录跳转逻辑

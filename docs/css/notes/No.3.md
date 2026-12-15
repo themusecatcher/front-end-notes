@@ -37,7 +37,7 @@
 
 属性值 | 说明
 -- | --
-`flex-start` | 默认值。项目位于容器的开头。
+`flex-start` | 项目位于容器的开头（`justify-content` 的初始值是 `normal`，在 flex 容器中表现为 `flex-start`）。
 `flex-end` | 项目位于容器的结尾。
 `center` | 项目位于容器的中心。
 `space-between` | 项目位于各行之间留有空白的容器内。
@@ -176,8 +176,8 @@ align-content: unset; /* 未设置 */
 `super` | 垂直对齐文本的上标
 `top` | 把元素的顶端与行中最高元素的顶端对齐
 `text-top` | 把元素的顶端与父元素字体的顶端对齐
-`middle` | 把此元素放置在父元素的中部。
-`bottom` | 把元素的顶端与行中最低的元素的顶端对齐。
+`middle` | 把元素框的垂直中点与「父元素基线 + 父元素 x-height 的一半」对齐（不是父元素的垂直中线）。
+`bottom` | 把元素的底端与整个行框（line box）的底端对齐。
 `text-bottom` | 把元素的底端与父元素字体的底端对齐。
 `length` | 将元素升高或降低指定的高度，可以是负数。
 `%` | 使用 "line-height" 属性的百分比值来排列此元素。允许使用负值。

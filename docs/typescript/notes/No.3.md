@@ -83,8 +83,11 @@ type B = "a" | never | 1 // 等价于 "a" | 1
 // 排除 null/undefined
 type NonNullable<T> = Exclude<T, null | undefined>
 
-// 提取函数类型
-type FunctionKeys<T> = Extract<keyof T, (...args: any[]) => any>
+// 提取对象中「函数类型属性」的键名
+// 注意：keyof T 得到的是键名（如 'a' | 'b'），不能直接 Extract 函数类型，否则恒为 never
+type FunctionKeys<T> = {
+  [K in keyof T]: T[K] extends (...args: any[]) => any ? K : never
+}[keyof T]
 ```
 
 #### 场景 2：联合类型操作
@@ -515,12 +518,12 @@ type ReadonlyNested = DeepReadonly<NestedData>
 
 | 特性 | `keyof` | `in` |
 |------|---------|------|
-| **用途** | 获取对象键的联合类型 | 遍历联合类型创建映射类型 |
-| **操作对象** | 类型 | 联合类型 |
-| **返回值** | 联合类型 | 映射类型 |
-| **典型用法** | 约束泛型参数 | 创建类型转换工具 |
-| **常见搭配** | `extends`、索引访问 | `as`、条件类型 |
-| **应用场景** | 安全属性访问、类型提取 | 类型转换、属性过滤 |
+| **用途** | 获取对象类型的所有键名，组成联合类型 | 在映射类型中遍历联合类型，逐个声明同名属性 |
+| **操作对象** | 对象类型（接口、类、数组/元组） | 由键名组成的联合类型（如 `keyof T`、`"a" \| "b"`） |
+| **返回值** | 键名联合类型，如 `"id" \| "name"` | 自身不产生类型；`{ [K in Keys]: ... }` 整体得到新的对象类型 |
+| **典型用法** | 约束泛型参数 `K extends keyof T`、索引访问 `T[K]` | 批量改属性 `{ [K in keyof T]?: T[K] }`（即 `Partial`） |
+| **常见搭配** | `in`（组成 `[K in keyof T]`）、`extends`、`typeof`（`keyof typeof obj`） | `keyof`（最常见键来源）、`as`（重映射键名）、`readonly` / `?`（改修饰符） |
+| **应用场景** | 安全属性访问 `getValue(obj, key)`、约束配置项的 `key` | 实现内置工具类型（`Partial` / `Readonly` / `Pick`）、键名批量改写与过滤 |
 
 ### 总结
 

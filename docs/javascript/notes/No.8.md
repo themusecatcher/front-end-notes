@@ -2,28 +2,71 @@
 
 <BackTop />
 
-## [scrollHeight详情](/javascript/notes/No.4.html#浏览器窗口宽高和元素坐标-尺寸)
+## [scrollHeight详情](/javascript/notes/No.4#浏览器窗口宽高和元素坐标尺寸)
 
 ### 判断元素是否有滚动条
 
-<br/>
-出现滚动条便意味着元素空间将大于其内容显示区域，根据这个现象便可以得到判断是否出现滚动条的规则
+出现滚动条意味着**内容溢出元素的可视区域**，但“内容溢出”不等于“有滚动条”——`overflow: hidden / clip / visible` 时内容同样溢出，却不会出现滚动条。所以判定要同时看 `overflow` 的计算值和内容是否溢出。
 
-### 判断竖向滚动条
+#### 判断竖向滚动条
 
 ```js
-if (el.scrollHeight > el.clientHeight) {
-  // true
+const { overflowY } = getComputedStyle(el)
+// scroll：滚动条槽常驻；auto：内容溢出才出现
+const hasVBar = overflowY === 'scroll' || (overflowY === 'auto' && el.scrollHeight > el.clientHeight)
+```
+
+#### 判断横向滚动条
+
+```js
+const { overflowX } = getComputedStyle(el)
+// scroll：滚动条槽常驻；auto：内容溢出才出现
+const hasHBar = overflowX === 'scroll' || (overflowX === 'auto' && el.scrollWidth > el.clientWidth)
+```
+
+#### 完整封装
+
+```js
+const getScrollbarState = (el) => {
+  if (!el?.getClientRects?.().length) {
+    // 未插入文档 / display:none，没有布局盒
+    return { hasVBar: false, hasHBar: false, barWidth: 0, barHeight: 0 }
+  }
+  const style = getComputedStyle(el)
+  const { overflowX, overflowY } = style
+  const scrollLike = (value) => value === 'auto' || value === 'overlay'
+  const borderX = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth)
+  const borderY = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth)
+  const hasVBar = overflowY === 'scroll' || (scrollLike(overflowY) && el.scrollHeight > el.clientHeight)
+  const hasHBar = overflowX === 'scroll' || (scrollLike(overflowX) && el.scrollWidth > el.clientWidth)
+  return {
+    hasVBar,
+    hasHBar,
+    // 经典滚动条实际占用的宽度 / 高度；overlay 滚动条恒为 0
+    barWidth: Math.max(0, el.offsetWidth - el.clientWidth - borderX),
+    barHeight: Math.max(0, el.offsetHeight - el.clientHeight - borderY),
+  }
 }
 ```
 
-### 判断横向滚动条
+`barWidth` / `barHeight` 只有经典滚动条（Windows、自定义 `::-webkit-scrollbar`、`scrollbar-width`）才大于 `0`；macOS 默认的 overlay 滚动条不占布局空间，恒为 `0`。
+
+#### 判断整个页面
 
 ```js
-if (el.scrollWidth > el.clientWidth) {
-  // true
-}
+const hasPageVBar = document.documentElement.scrollHeight > document.documentElement.clientHeight
+const hasPageHBar = document.documentElement.scrollWidth > document.documentElement.clientWidth
 ```
+
+`body` 上的 `overflow` 会传播到视口，所以判整页要用 `document.documentElement`，而不是 `document.body`。
+
+::: tip 备注
+
+- `overflow: scroll` 时即使内容没有溢出（`scrollHeight === clientHeight`），滚动条依然存在，必须单独判定
+- overlay 滚动条不占布局空间，也没有任何 API 能查，只能退化为判断“内容可滚”，无法得知当前是否正在显示
+- `scrollbar-gutter: stable` 会预留滚动条槽，`offsetWidth - clientWidth` 大于 `0` 不代表有滚动条
+- 元素或祖先 `display: none`、元素 `display: inline` 时 `scrollHeight` / `clientHeight` 不可靠，需先确认存在布局盒
+:::
 
 [Node.parentElement](https://developer.mozilla.org/zh-CN/docs/Web/API/Node/parentElement) 返回当前节点的父元素节点，如果该元素没有父节点，或者父节点不是一个 `DOM 元素`，则返回 `null`。
 
@@ -32,26 +75,44 @@ if (el.scrollWidth > el.clientWidth) {
 
 ### 实例
 
-<br/>**监听距离当前元素最近的一个可竖向滚动的祖先节点**
+监听距离当前元素最近的一个可滚动祖先节点（逻辑对齐 `vue-amazing-ui` 的 `getScrollParent`）：
 
-```js
-const target = getScrollParentElement(backtop.value.parentElement)
-target && target.addEventListener('scroll', showScrollTop)
-
-function getScrollParentElement (el: HTMLElement) {
-  if (el.scrollHeight > el.clientHeight) {
-    return el
-  } else if (el.parentElement) {
-    return getScrollParentElement(el.parentElement)
-  } else {
-    return null
-  }
+```ts
+const getParentElement = (el: HTMLElement): HTMLElement | null => {
+  // documentElement 之上不会再有元素
+  return el === document.documentElement ? null : el.parentElement
 }
+
+const getScrollParent = (el: HTMLElement | null): HTMLElement | null => {
+  if (el === null) return null
+  const parentElement = getParentElement(el)
+  if (parentElement === null) return null
+  // 一路没有可滚动祖先，即视为视口滚动
+  if (parentElement === document.documentElement) return document.documentElement
+  const { overflow, overflowX, overflowY } = getComputedStyle(parentElement)
+  if (/(auto|scroll|overlay)/.test(overflow + overflowX + overflowY)) return parentElement
+  return getScrollParent(parentElement)
+}
+
+const scrollParent = getScrollParent(backtop.value.parentElement)
+// 整页滚动时 scroll 只派发到 window，documentElement 收不到
+const scrollTarget = scrollParent === document.documentElement ? window : scrollParent
+scrollTarget?.addEventListener('scroll', showScrollTop, { passive: true })
+
+// 组件卸载时移除监听
+// scrollTarget?.removeEventListener('scroll', showScrollTop)
 ```
+
+::: tip 备注
+
+- 判断“是否是滚动容器”看的是 `overflow` 计算值，而不是 `scrollHeight > clientHeight`：后者只表示内容当前溢出，`overflow: hidden` 的祖先会被误选，`overflow: scroll` 但内容未溢出的容器又会漏掉
+- 返回 `documentElement` 表示视口滚动，此时必须把监听绑到 `window`：元素的 `scroll` 事件不冒泡，`documentElement` 收不到
+
+:::
 
 ## [scrollTo](https://developer.mozilla.org/zh-CN/docs/Web/API/Element/scrollTo) 滚动到指定位置
 
-Element 的 scrollTo() 方法可以使界面滚动到给定元素的指定坐标位置。
+`Element` 的 `scrollTo()` 用于**滚动元素自身**（元素的滚动视口），`element` 必须是可滚动容器（`overflow` 为 `auto` / `scroll`），坐标是容器内容坐标系里的位置，而不是内容里某个元素的位置。
 
 - 语法
 
@@ -60,26 +121,19 @@ Element 的 scrollTo() 方法可以使界面滚动到给定元素的指定坐标
   scrollTo(options)
   ```
 
-- 参数
-  - `x-coord` 是你想要显示在左上角的元素沿水平轴的像素。
-  - `y-coord` 是你想要显示在左上角的元素沿垂直轴的像素。
-
-  或者
-  - `options` 包含以下参数的对象：
-    - `top`
-      指定沿 `Y` 轴滚动窗口或元素的像素数。
-    - `left`
-      指定沿 `X` 轴滚动窗口或元素的像素数。
-
-    - `behavior`
-      `smooth` 表示平滑滚动并产生过渡效果、`instant` 表示滚动会直接跳转到目标位置，没有过渡效果。`auto` 或缺省值表示浏览器会自动选择滚动时的过渡效果。
+- 参数（两种形式等价：`x-coord` ↔ `left`，`y-coord` ↔ `top`，单位 px）
+  - `x-coord` / `left`：滚动量，等价于设置 `scrollLeft`
+  - `y-coord` / `top`：滚动量，等价于设置 `scrollTop`
+  - `behavior`（仅对象形式）：`smooth` 平滑滚动并产生过渡效果、`instant` 滚动直接跳转到目标位置，没有过渡效果、`auto` 或缺省值表示浏览器自动选择过渡效果
 
 ### 示例
 
 ```js
-element.scrollTo(0, 1000);
+// container 必须是可滚动容器（overflow: auto / scroll），移动的是它里面的内容
+container.scrollTo(0, 1000) // 等价于 container.scrollTop = 1000
+
 // 或者
-element.scrollTo({
+container.scrollTo({
   top: 100,
   left: 100,
   behavior: 'smooth'
@@ -174,7 +228,7 @@ ctx.fillText(textString, x, y)
 
 与逻辑或运算符（`||`）不同，逻辑或运算符会在左侧操作数为假值时返回右侧操作数。也就是说，如果使用 `||` 来为某些变量设置默认值，可能会遇到意料之外的行为。比如为假值（例如，'' 或 0）时。
 
-由于 `||` 是一个布尔逻辑运算符，左侧的操作数会被强制转换成布尔值用于求值。任何假值（`0`， `''`， `NaN1`， `null`， `undefined`）都不会被返回。这导致如果你使用`0`，`''`或`NaN`作为有效值，就会出现不可预料的后果。
+由于 `||` 是一个布尔逻辑运算符，左侧的操作数会被强制转换成布尔值用于求值。任何假值（`0`， `''`， `NaN`， `null`， `undefined`）都不会被返回。这导致如果你使用`0`，`''`或`NaN`作为有效值，就会出现不可预料的后果。
 
 ```js
 const foo = null ?? 'default string'
@@ -277,7 +331,7 @@ b.setAttribute("disabled", "") // 禁用按钮，要设置布尔属性的值（�
 
 ## [Element.getAttribute()](https://developer.mozilla.org/zh-CN/docs/Web/API/Element/getAttribute)
 
-`getAttribute()` 返回元素上一个指定的属性值。如果指定的属性不存在，则返回 `null` 或 `""` （空字符串）
+`getAttribute()` 返回元素上一个指定的属性值。如果指定的属性不存在，现代浏览器统一返回 `null`（旧版 IE 会返回空字符串 `""`）
 
 ### 语法
 

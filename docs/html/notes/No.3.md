@@ -96,7 +96,7 @@
 
 ### 总结区别
 
-- **加载方式**：`src`属性加载的资源会被嵌入到当前文档中，而`href`属性创建的链接会在新的上下文或窗口中加载资源。
+- **加载方式**：`src` 属性加载的资源会被**嵌入到当前文档中**；`href` 属性表示指向外部资源的**链接/关联关系**（`<a>` 点击后导航到目标地址，`<link>` 则把样式表、图标等资源关联进当前文档）。
 - **导航行为**：使用`href`属性的链接会导致页面跳转，而`src`属性通常用于在当前页面内嵌入内容。
 - **应用范围**：`src`属性通常与`<img>`、`<script>`等标签一起使用，而`href`属性通常与`<a>`、`<link>`等标签一起使用。
 
@@ -111,16 +111,20 @@ BFC 的形成条件包括但不限于以下几点：
 1. 根元素（HTML 文档的 `<html>` 元素）
 2. 浮动元素（`float` 值不为 `none`）
 3. 绝对定位元素（`position` 值为 `absolute` 或 `fixed`）
-4. `display` 值为 `inline-block`、`table-cells`、`flex`
+4. `display` 值为 `inline-block`、`table-cell`、`table-caption`、`flow-root` 等
 5. `overflow` 值不为 `visible` 的块元素
 6. `perspective` 属性非 `none`
 7. `transform` 属性非 `none`
 
+::: tip
+`display: flex` / `grid` 的容器形成的是独立的 Flex / Grid 格式化上下文（FFC / GFC），虽然同样具备「内部布局不影响外部」的隔离效果，但严格来说不是 BFC。
+:::
+
 BFC 的特点：
 
 1. **独立的渲染区域**：BFC 内部的布局不会影响到外部元素。在 BFC 中，两个相邻的 Box 的垂直距离由 `margin` 决定。属于同一个 BFC 的两个相邻 Box 的 `margin` 会发生重叠。
-2. **计算 BFC 的高度时，会包含浮动元素**：即使浮动元素没有清除（`clear` 属性），BFC 也会考虑到浮动元素的 `height` 和 `width`。
-3. **BFC 可以阻止 `margin` 重叠**：当两个相邻的 Box 都属于 BFC 时，它们的 `margin` 不会发生重叠。
+2. **计算 BFC 的高度时，会包含浮动元素**：即使浮动元素没有清除（`clear` 属性），BFC 在计算自身高度时也会包含浮动子元素的高度（相当于自动清除内部浮动）。
+3. **BFC 可以阻止 `margin` 重叠**：`margin` 折叠只发生在**同一个 BFC 内部**的相邻 Box 之间；当两个相邻的 Box 分别属于**不同的 BFC** 时，它们的 `margin` 不会发生折叠。
 4. **BFC 作为容器时，其 `padding` 和 `border` 不会与 float 的子元素重叠**：即使子元素浮动，BFC 的内边距和边框也会包裹住它们。
 
 BFC 的应用场景：

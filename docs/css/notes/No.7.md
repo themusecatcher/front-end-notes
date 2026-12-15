@@ -4,17 +4,19 @@
 
 ## `scoped` & `:deep()` & `:slotted` & `:global()` & 动态 `CSS（v-bind）` & `CSS module`
 
-vue中的 `scoped` 通过在 `DOM` 结构以及 `CSS` 样式上加唯一不重复的标记 `:data-v-hash` 的方式，以保证唯一（而这个工作是由过`PostCSS`转译实现的），达到样式私有化模块化的目的。
+Vue 中的 `scoped` 通过在 `DOM` 结构以及 `CSS` 样式上加唯一不重复的标记 `data-v-hash` 的方式保证唯一（该工作由 `PostCSS` 转译实现），达到样式私有化、模块化的目的。
 
 ### `scoped` 三条渲染规则
 
-- 给 `HTML` 的 `DOM` 节点加一个不重复 `data` 属性(形如：`data-v-123`)来表示他的唯一性
-- 在每句 `CSS` 选择器的末尾（编译后生成的 `CSS` 语句）加一个当前组件的 `data` 属性选择器（如[`data-v-123`]）来私有化样式
+- 给 `HTML` 的 `DOM` 节点加一个不重复的 `data` 属性（形如 `data-v-123`）来表示它的唯一性
+- 在每句 `CSS` 选择器的末尾（编译后生成的 `CSS` 语句）加一个当前组件的 `data` 属性选择器（如 `[data-v-123]`）来私有化样式
 - 如果组件内部包含有其他组件，只会给其他组件的最外层标签加上当前组件的 `data` 属性
 
-### `:deep()` 改变 `CSS` 解析时私有属性的位置
+### `:deep()` 把私有属性选择器移到选择器深处
 
-常用于修改组件库样式
+常用于修改组件库样式。`scoped` 默认把 `[data-v-hash]` 追加在选择器**末尾**，而组件库内部元素的 `DOM` 上没有当前组件的标记，所以直接写后代选择器不生效；`:deep()` 把 `[data-v-hash]` 挪到它之前，其后的部分不再要求带该标记。
+
+前提：子组件的根节点会自动继承父组件的 `data-v-hash`，所以 `.ant-btn` 这种根级类名才能被选中。
 
 ```vue
 <template>
@@ -38,32 +40,52 @@ vue中的 `scoped` 通过在 `DOM` 结构以及 `CSS` 样式上加唯一不重�
 </style>
 ```
 
-### `:slotted()` 在子组件定义样式插槽内容样式
+### `:slotted()` 在子组件里定义插槽内容的样式
 
 默认情况下，作用域样式不会影响到 `<slot></slot>` 渲染出来的内容，因为它们被认为是父组件所持有并传递进来的。
 
+子组件 `Card.vue`：
+
 ```vue
 <template>
-  <div>
+  <div class="card">
     <slot>插槽</slot>
   </div>
 </template>
 <style lang="less" scoped>
+/* 编译为 .red[data-v-子组件hash] */
 :slotted(.red) {
   color: red;
 }
 </style>
 ```
 
-### `:global()` 全局选择器，定义全局样式，不用单开一个没有 `scoped` 的 `style`
+父组件使用：
 
-```css
+```vue
+<template>
+  <Card>
+    <p class="red">我会变红</p>
+  </Card>
+</template>
+```
+
+注意 `[data-v-子组件hash]` 只会加在选择器的最后一段上，也就是插槽内容的**根级元素**；插槽内容更深的子孙不匹配，需要另加类名或配合 `:deep()`。
+
+实际少用的原因：插槽内容的样式本就该由父组件负责（内容在父组件作用域中渲染，父组件的 `scoped` 样式能直接命中），子组件硬编码插槽外观属于侵入父组件的表现层，通用组件一般只用它做容器级排版（如 `gap`、间距）。
+
+### `:global()` 在 `scoped` 块里声明不参与私有化的样式
+
+省掉一个独立的无 `scoped` 的 `<style>` 块：
+
+```vue
 <style scoped>
 :global(p) {
   color: red;
 }
 </style>
-/* 等效于 */
+
+<!-- 等效于 -->
 <style>
 p {
   color: red;
@@ -71,7 +93,22 @@ p {
 </style>
 ```
 
+独有的能力是和局部选择器组合，限定作用范围：
+
+```vue
+<style scoped>
+/* 编译为 .wrapper[data-v-hash] .dark-mode */
+.wrapper :global(.dark-mode) {
+  background: #111;
+}
+</style>
+```
+
+实际少用的原因：它只是「省一个 `style` 块」的语法糖，收益小却把全局污染藏进局部组件里，破坏了 `scoped` 的「删掉组件即删掉样式」隔离约定；reset、变量、主题这类全局样式集中在 `styles/` 目录更易维护，所以它多出现在「需要局部限定的全局类」这种窄场景。
+
 ### 动态 `CSS（v-bind）`
+
+`<style>` 里可以直接读 `script` 中的响应式数据，本质是「编译期改写 + CSS 变量」的语法糖，不是浏览器的原生能力。
 
 ```vue
 <script setup lang="ts">
@@ -82,15 +119,25 @@ const color = ref({
 </script>
 <style lang="less" scoped>
 .box {
-  color: v-bind(redColor);
-  background: v-bind('color.green'); // 对象要加 ''
+  color: v-bind(redColor); // 编译为 color: var(--f9e8f20e-redColor)
+  background: v-bind('color.green'); // 表达式含 . 等特殊字符时才需要引号
+  &::before {
+    content: '';
+    background: v-bind(redColor); // 伪元素拿不到 style 属性，但能继承 CSS 变量
+  }
 }
 </style>
 ```
 
-### `CSS moudle` 一般用于TSX和渲染函数
+- 编译期：`v-bind(expr)` 被替换成 `var(--<组件hash>-<变量名>)`，hash 前缀避免全局冲突
+- 运行期：注入的 `useCssVars` 用 `watchEffect` 把值 `setProperty` 到**组件根元素**的内联 `style` 上；变量变化只改写 CSS 变量，**不触发组件重渲染**
+- 值必须可字符串化：数字不带单位，需要写 `v-bind('size + "px"')`
+- Vue 3.3+ 的多根节点组件，变量会写到每个根节点
+- 最大价值：内联 `style` 触不到的地方也能用 JS 状态，尤其是伪元素（依赖 CSS 变量的可继承性，见 No.6 中「为什么变量能作用到伪元素」）
 
-- `<style module>` 标签会被编译为 `CSS Modules` 并且将生成的 `CSS` 类作为 `$style` 对象的键暴露给组件
+### `CSS module` 一般用于 TSX 和渲染函数
+
+- `<style module>` 标签会被编译为 `CSS Modules`，并将生成的 `CSS` 类作为 `$style` 对象的键暴露给组件（模板中可直接用 `$style.xxx`，TSX / 渲染函数中用 `useCssModule()` 取）
 
 ```vue
 <template>
@@ -112,7 +159,7 @@ import { useCssModule } from 'vue'
 const css = useCssModule('style')
 </script>
 <template>
-  <p :class="[style.box, style.back]">文字</p>
+  <p :class="[css.box, css.back]">文字</p>
 </template>
 <style module="style">
 .box {

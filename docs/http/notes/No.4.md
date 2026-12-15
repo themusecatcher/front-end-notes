@@ -57,7 +57,7 @@
   ```
 
   - 需要手动调用 `response.json()` 解析数据。
-  - 需检查 `response.ok` 处理 `HTTP` 错误状态（如 404、500）。
+  - 需检查 `response.ok` 处理 `HTTP` 错误状态（如 `404`、`500`）。
 
 #### 2. **发起 POST 请求**
 
@@ -93,8 +93,9 @@
 | **取消请求** | 支持 `CancelToken`（旧）或 `AbortController`（新） | 需使用 `AbortController` |
 | **拦截器** | 提供请求/响应拦截器 | 需自行封装中间件逻辑 |
 | **浏览器兼容性** | 兼容 `IE11` 及现代浏览器 | 不兼容 `IE`，需 `polyfill` |
-| **上传/下载进度监控** | 支持 `onUploadProgress` 等事件 | 原生不支持，需手动实现 |
+| **上传/下载进度监控** | 提供 `onUploadProgress`、`onDownloadProgress` 配置项（底层是 `XHR` 的 `progress` 事件） | 没有进度事件：下载可读 `response.body` 流累计字节数（配合 `Content-Length` 才能算百分比）；上传无法观察，只能改用 `XHR`，或用请求体流配合手动计数（仅 `Chromium` 支持） |
 | **CSRF/XSRF 防护** | 自动读取 `XSRF-TOKEN` `Cookie` | 需手动设置请求头 |
+| **页面卸载后继续发送** | 不支持（`XHR` 随页面销毁被中断） | 支持 `keepalive`（约 `64KB` 上限） |
 
 ### 四、详细差异说明
 
@@ -174,6 +175,41 @@
   )
   ```
 
+#### 4. **页面卸载时的请求（`keepalive` / `sendBeacon`）**
+
+普通请求跟随页面生命周期：页面跳转或关闭时，未完成的 `fetch` / `XHR` 会被中止，埋点、日志这类“最后一笔”数据就丢了。为此有两条专门通道：
+
+- **`fetch` 的 `keepalive`**：把请求移交给浏览器网络栈，页面销毁后仍会发完。能设置请求头和方法，但请求体约 `64KB` 上限，且不能是流式 `body`。
+
+  ```js
+  window.addEventListener('pagehide', () => {
+    fetch('/log', {
+      method: 'POST',
+      body: JSON.stringify(data),
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true // 页面走了也把请求发完
+    })
+  })
+  ```
+
+- **`navigator.sendBeacon()`**：专为该场景设计的 `Beacon API`，同样是“发出去就不管结果”。不能自定义请求头，数据量同样约 `64KB`，返回布尔值表示是否成功加入发送队列。
+
+  ```js
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      navigator.sendBeacon('/log', new Blob([JSON.stringify(data)], { type: 'application/json' }))
+    }
+  })
+  ```
+
+三点容易混淆的地方：
+
+1. **这里的 `keepalive` 与 HTTP 头 `Connection: keep-alive` 无关**：前者是 `Fetch` 规范的选项（让请求跨页面存活），后者是 `TCP` 连接复用。
+2. **`axios` 没有对应能力**（它基于 `XHR`），卸载阶段只能用 `sendBeacon` 兜底。
+3. **两者都不保证送达**：拿不到响应、无法重试，还有 `64KB` 上限。可靠上报要靠“页面存活期间定时批量 `fetch` + 失败落本地队列 + 服务端按幂等 `ID` 去重”，卸载时只是补发最后一笔。
+
+触发时机优先用 `visibilitychange`（`visibilityState === 'hidden'`）或 `pagehide`；`beforeunload` 在移动端经常不触发。
+
 ### 五、适用场景
 
 - **选择 `axios`**：
@@ -211,7 +247,7 @@
 | **CPU消耗** | **较高**（每次请求都可能需要压缩） | **极低**（直接读取现成文件） |
 | **响应速度** | 较慢（需要压缩时间） | **非常快**（省去压缩时间） |
 | **模块名** | `ngx_http_gzip_module` | `ngx_http_gzip_static_module` |
-| **模块默认** | 通常内置 | 默认未构建，需单独启用 |
+| **模块默认** | 通常内置 | 源码编译默认不带；发行版包通常已包含，用 `nginx -V` 确认 |
 | **启用指令** | `gzip on;` | `gzip_static on;` |
 
 ### 启用动态压缩
@@ -221,9 +257,11 @@
 动态压缩模块通常是内置的，您只需在 `Nginx` 配置文件中（通常在 `http`、`server` 或 `location` 块中）开启即可：
 
 ```nginx
-gzip on; # 启用动态Gzip压缩
+gzip on; # 启用动态 Gzip 压缩
 gzip_types text/plain text/css application/json; # 指定要压缩的文件类型
 ```
+
+注意 `gzip_types` 的默认值只有 `text/html`：不显式配置时，`JS`、`CSS`、`JSON` 都不会被动态压缩。`text/html` 本身始终压缩，不需要写进列表，写了会触发 `duplicate MIME type` 警告。
 
 其他常见的配置指令还包括 `gzip_comp_level`（设置压缩级别）和 `gzip_min_length`（设置启用压缩的最小文件长度）。
 
@@ -231,24 +269,90 @@ gzip_types text/plain text/css application/json; # 指定要压缩的文件类�
 
 <br/>
 
-要使用静态压缩功能，您需要确保 `Nginx` 在编译时包含了 `--with-http_gzip_static_module` 参数。
-启用方式如下：
+静态压缩只做两件事：检查请求文件旁边有没有同名 `.gz`，以及在客户端接受 `gzip` 时直接返回它。所以需要「模块可用 + `.gz` 存在 + 配置开启」三个条件同时满足。
 
-```nginx
-gzip_static on; # 启用静态Gzip压缩
+**第一步：确认模块**
+
+```bash
+nginx -V 2>&1 | tr ' ' '\n' | grep gzip_static
 ```
 
-此指令可以放在 `http`、`server` 或 `location` 配置块中，通常用于处理静态资源（如`CSS`、`JS`文件）的 `location` 块。
+输出里出现 `--with-http_gzip_static_module` 才可用。发行版包（`nginx.org`、`Debian` / `Ubuntu`、`Homebrew`）通常已包含；自己用 `./configure` 源码编译时默认不带，需要加上该参数重新编译。模块缺失时只能退回上一节的动态压缩。
+
+**第二步：生成 `.gz` 文件**
+
+`.gz` 必须与源文件同目录、同名并追加 `.gz`（`app.js` 对应 `app.js.gz`），且只针对文本类资源生成——图片、字体、音视频本身就是压缩格式，再压没有收益：
+
+```bash
+find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' \
+  -o -name '*.svg' -o -name '*.json' \) -exec gzip -9 -k {} +
+```
+
+`-k` 保留原文件，`-9` 用最高等级（静态只压一次，值得）。构建工具也能代劳：`Vite` 侧用 `vite-plugin-compression`，在产物阶段直接生成 `.gz` / `.br`。
+
+**第三步：开启配置**
+
+```nginx
+http {
+  include mime.types;
+
+  gzip on;              # 没有 .gz 时的动态压缩兜底
+  gzip_vary on;         # 产出 Vary: Accept-Encoding，静态压缩同样需要
+  gzip_comp_level 6;
+  gzip_min_length 1k;
+  gzip_types text/css application/javascript application/json image/svg+xml;
+
+  server {
+    location ~* \.(?:js|css|svg|json)$ {
+      gzip_static on;   # 命中同名 .gz 直接返回，不再实时压缩
+      expires 1y;
+    }
+  }
+}
+```
+
+`gzip_static` 可放在 `http`、`server` 或 `location` 块中，通常就放在处理静态资源（如 `CSS`、`JS`）的 `location` 里。它**不读** `gzip_types` 与 `gzip_min_length`——这两项只约束动态压缩，静态压缩只看 `.gz` 是否存在。
+
+改完执行 `nginx -t` 校验语法、`nginx -s reload` 生效。
+
+> `gzip_static always;` 会无视 `Accept-Encoding` 无条件发送 `.gz`，仅适合测试或内网；用在公网会让不支持 `gzip` 的客户端收到乱码。
 
 ### 优先级与处理逻辑
 
 <br/>
 
-当同时配置了 `gzip on;` 和 `gzip_static on;` 时，**Nginx会优先使用静态压缩**。
-它的处理逻辑是这样的：
+`gzip` 与 `gzip_static` 是两套独立机制：前者负责实时压缩，后者只负责发送已存在的 `.gz` 文件，自己不做任何压缩。两者同时开启时，**Nginx 会优先使用静态压缩**，处理逻辑是：
+
 1. 当收到请求时，`Nginx` 会先检查目录中是否存在对应请求文件的 `.gz` 结尾的预压缩文件。
-2. 如果存在 `.gz` 文件，则直接将其内容返回给客户端，**不会再对源文件进行实时压缩**。
-3. 如果不存在 `.gz` 文件，并且配置了 `gzip on;`，`Nginx` 则会查看客户端是否支持 `gzip` 压缩，若支持，就会对源文件进行动态压缩后返回。
+2. 如果存在 `.gz` 文件且客户端接受 gzip，则直接返回该文件，**不会再对源文件进行实时压缩**；若客户端不接受，`on` 模式下仍返回原文件（`always` 才会无条件返回 `.gz`）。
+3. 如果不存在 `.gz` 文件，是否压缩完全取决于 `gzip on;`：开启时 `Nginx` 还会检查客户端是否支持 `gzip`、以及响应的 `Content-Type` 是否在 `gzip_types` 内，都满足才动态压缩；`gzip off` 时直接返回原文件。
+
+### 如何确认客户端支持与压缩是否生效
+
+<br/>
+
+压缩协商只看请求头，压缩结果只看响应头：
+
+| 位置 | 头字段 | 含义 |
+|--|--|--|
+| `Request Headers`（请求头） | `Accept-Encoding: gzip, deflate, br` | 客户端声明自己能解的算法，没有该头即不接受压缩 |
+| `Response Headers`（响应头） | `Content-Encoding: gzip` | 本次响应实际使用的算法，没有该头说明返回的是原文件 |
+| `Response Headers`（响应头） | `Vary: Accept-Encoding` | 提示缓存按 `Accept-Encoding` 分桶，需配合 `gzip_vary on;` 才会产出 |
+
+主流浏览器都默认发送 `Accept-Encoding` 并支持 `gzip`，而且它属于 `fetch` 的 forbidden header name，前端脚本无法也不需要手动设置。真正需要留意的是 `curl`、部分 `Go`/`Python` 客户端默认不带该头，以及企业代理、`CDN` 可能把它剥离。
+
+验证时，浏览器按 `F12` 打开 `Network` 面板，`Request Headers` 里看 `Accept-Encoding`，`Response Headers` 里看 `Content-Encoding`；命令行则用 `curl`，在**任意终端**执行即可（本机、服务器或 CI 都行）——`Nginx` 没有交互式控制台，`curl` 是作为客户端向站点发起请求。注意把地址换成实际 `URL` 后要用引号包住：含 `?`、`&` 时不加引号，shell 会把 `&` 当作后台执行符、`?` 当作通配符（zsh 会直接报 `no matches found`）。
+
+```bash
+# 看响应头：出现 content-encoding 即说明已压缩
+curl -s -D - -o /dev/null -H 'Accept-Encoding: gzip' 'https://your-host/app.js' | grep -iE 'content-encoding|vary|content-length'
+
+# 比体积：压缩前后的实际下载字节数
+curl -s -o /dev/null -w 'gzip:     %{size_download} bytes\n' -H 'Accept-Encoding: gzip' 'https://your-host/app.js'
+curl -s -o /dev/null -w 'identity: %{size_download} bytes\n' -H 'Accept-Encoding: identity' 'https://your-host/app.js'
+```
+
+出现 `Content-Encoding: gzip` 即说明压缩已生效，但**不能用 `Content-Length` 变小来判断**：动态压缩是边压边发，`HTTP/1.1` 下为 `Transfer-Encoding: chunked`、`HTTP/2` 下直接省略该头，要比的是 `%{size_download}`。反过来，若响应既有 `Content-Length`、`ETag` 又不是 `W/` 开头的弱校验，通常说明命中的是预压缩的 `.gz` 文件；`chunked` + 弱 `ETag` 则是实时压缩。看不到 `Content-Encoding` 时依次排查：`.gz` 文件是否存在、`gzip_static` 是否为 `on`、`Content-Type` 是否在 `gzip_types` 内、响应是否小于 `gzip_min_length`。
 
 ### 实践建议与提醒
 

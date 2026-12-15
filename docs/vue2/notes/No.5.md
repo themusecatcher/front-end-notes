@@ -6,7 +6,7 @@
 
 **`beforeCreate` 钩子函数执行 → `data` 中的数据初始化 → `created` 钩子函数执行。**
 
-更具体的过程是：`beforeCreate` 被调用时，**`data` 中的数据还未被初始化（无法访问）**；之后，· 才会对 `data` 进行响应式处理，此时数据才准备就绪。
+更具体的过程是：`beforeCreate` 被调用时，**`data` 中的数据还未被初始化（无法访问）**；之后才会对 `data` 进行响应式处理，此时数据才准备就绪。
 
 ![alt text](deepseek_mermaid_20251202_773987.png)
 

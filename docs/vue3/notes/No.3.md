@@ -21,7 +21,7 @@ pnpm add postcss-pxtorem -D
 
 <br/>
 
-在 `mian.ts` 中引入
+在 `main.ts` 中引入
 
 ```ts
 import 'amfe-flexible'
@@ -58,7 +58,7 @@ export default defineConfig(({ command, mode }: ConfigEnv): UserConfig => {
             selectorBlackList: [] // 类型：Array，需要忽略的选择器列表，不会转换 px 单位，默认 []
             replace: true, // 类型：Boolean，默认 true
             exclude: (file: any) => { // 类型：String | Regexp | Function，要忽略并保持 px 单位的文件路径，默认 /node_modules/i
-              if (file.includes('h5'))) {
+              if (file.includes('h5')) {
                 // 将所有包含 h5 目录中的文件 px 单位转换为 rem 单位
                 return false
               }
@@ -274,7 +274,7 @@ eventBus.emit('greet', 'Bob')   // 无输出
 
 #### **1. 数据劫持**
 
-- **实现方式**：  
+- **实现方式**：
   通过 `Object.defineProperty` 递归遍历对象的每个属性，将其转换为 `getter/setter`。
 
   ```js
@@ -345,7 +345,7 @@ eventBus.emit('greet', 'Bob')   // 无输出
 - **对于数组，不能检测以下数组的变动**：
   - 当你利用索引直接设置一个数组项时，例如：`vm.items[indexOfItem] = newValue`，需使用 `Vue.set(vm.items, indexOfItem, newValue)`
   - 当你修改数组的长度时，例如：`vm.items.length = newLength`，需使用 `vm.items.splice(newLength)` 来代替。
-  - 另外，需重写数组方法（如 `push`、`pop`）来触发更新。
+  - 另外，需重写数组方法（如 `push`、`pop`、`shift`、`unshift`、`splice`、`sort`、`reverse`，共 `7` 个）来触发更新。
 - **性能开销**：递归初始化所有属性的 `getter/setter`，数据量大时影响性能。
 
 ### **Vue3 的响应式依赖收集（基于 [`Proxy`](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/Proxy)）**
@@ -370,6 +370,55 @@ eventBus.emit('greet', 'Bob')   // 无输出
     })
   }
   ```
+
+#### **补充：`Reflect` 的关键作用**
+
+- **职责划分**：  
+  `Reflect` 本身不收集依赖，`track()` 才是收集依赖的那一步；`Reflect` 只负责按原生语义完成读写，并把 `receiver`（代理本身）透传给原型上的 `getter`/`setter`，从而保证 `track` / `trigger` 作用在正确的对象上。以下对应 `vue@3.5.x` 中 `@vue/reactivity` 的 `BaseReactiveHandler`。
+
+  ```js
+  get(target, key, receiver) {
+    const res = Reflect.get(target, key, receiver) // ① 取值，getter 内的 this 指向代理
+    track(target, key) // ② 收集依赖（与上面示例的调用顺序不同，不影响结论）
+    return isObject(res) ? reactive(res) : res // ③ 嵌套对象在此处惰性包代理
+  }
+  ```
+
+- **`receiver` 决定依赖能否被收集**：  
+  若对象上有 `getter`，`this` 必须指向代理，`getter` 内部再次读取属性时才会经过拦截器。
+
+  ```js
+  const state = reactive({
+    x: 1,
+    get double() {
+      return this.x * 2 // this 是代理 → this.x 触发 get 拦截 → 收集依赖
+    }
+  })
+  ```
+
+  若写成 `return target[key]`，`getter` 里的 `this` 是原始对象，`this.x` 不经过拦截器，依赖会静默丢失（修改 `x` 不会让用到 `double` 的 `effect` 重新执行）。
+
+- **边界：纯数据属性并不依赖 `Reflect`**：  
+  没有 `getter`/`setter`、也不涉及原型访问器时，`get` 里直接写 `target[key]` 同样能正常 `track`，依赖不会丢失；`Reflect` 的必要性只体现在「涉及 `receiver` 的读取」和「需要真实返回值的写入 / 查询」上。所以它保证的是语义正确，而不是收集依赖的前提。
+
+- **`set` 依赖返回值判断结果**：  
+  `Reflect.set` 返回布尔值，`Proxy` 的 `set` `trap` 也必须返回布尔（返回 `false` 时严格模式下会抛 `TypeError`）。`Vue3` 用它的结果配合 `target === toRaw(receiver)` 判断是否真的写入成功、是否需要 `trigger`，从而避免继承属性被写入时重复触发。
+
+  ```js
+  set(target, key, value, receiver) {
+    const result = Reflect.set(target, key, value, receiver) // 写入落到 receiver 上
+    if (target === toRaw(receiver) && result) {
+      trigger(target, key) // 仅当写入的是自身时才触发更新
+    }
+    return result
+  }
+  ```
+
+- **其余拦截器同理**：  
+  `deleteProperty` / `has` / `ownKeys` 都是「`Reflect` 完成原生语义 + 手动 `track`」，例如 `Reflect.has(target, key)` 后 `track(target, 'has', key)`，`Reflect.ownKeys(target)` 后 `track(target, 'iterate', ITERATE_KEY)`（`in` 和 `Object.keys` 也能收集依赖的原因）。
+
+- **`Reflect` 不会递归代理**：  
+  嵌套对象的代理由 `get` 拦截器末尾的 `reactive(res)` 在访问时逐层创建，与 `Reflect` 无关；`Reflect` 只是让这次读取按原生语义落到 `target` 上。
 
 #### **2. 依赖管理**
 

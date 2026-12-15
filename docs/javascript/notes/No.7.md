@@ -164,7 +164,7 @@ if (x === void 0) {
 }
 // 没有声明 y
 if (y === void 0) {
-  // 抛出一个 RenferenceError 错误 (与`typeof`相比)
+  // 抛出一个 ReferenceError 错误 (与`typeof`相比)
 }
 ```
 
@@ -244,9 +244,10 @@ firstImage = imageCollection[0]
 该例是一次通过遍历图片列表找到名称为"`banner.gif`"的图片。
 
 ```js
-var ilist = document.images;
-for (var i = 0; i < ilist.length; i++) {
-  if (ilist[i].src == 'banner.gif') {
+const ilist = document.images
+for (let i = 0; i < ilist.length; i++) {
+  // src 返回的是解析后的绝对 URL，与相对路径比较永远为 false
+  if (ilist[i].getAttribute('src') === 'banner.gif') {
     // 发现了 banner 图片
   }
 }
@@ -284,8 +285,8 @@ Constructor for objects that enable language-sensitive list formatting.
     currency: 'CNY',
     currencyDisplay: 'symbol',
     maximumFractionDigits: 2,
-    roundingIncrement: 5
-  }).format(123456789.123456) }}</h3>
+    roundingIncrement: 5 // 按 0.05 步进取整，需要较新浏览器/Node 支持
+  }).format(123456789.173456) }}</h3>
   ```
 
 - [`Intl.PluralRules`](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/Intl/PluralRules)

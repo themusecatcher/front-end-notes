@@ -12,26 +12,26 @@
 
 方法 | 说明
 -- | --
-`readAsArrayBuffer()` | 开始读取指定的 Blob中的内容，一旦完成，result 属性中保存的将是被读取文件的 ArrayBuffer 数据对象。
-`readAsBinaryString()` | 开始读取指定的Blob中的内容。一旦完成，result属性中将包含所读取文件的原始二进制数据。
-`readAsDataURL()` | 开始读取指定的Blob中的内容。一旦完成，result属性中将包含一个data: URL 格式的 Base64 字符串以表示所读取文件的内容。
-`readAsText()` | 开始读取指定的Blob中的内容。一旦完成，result属性中将包含一个字符串以表示所读取的文件内容。
+`readAsArrayBuffer()` | 开始读取指定的 `Blob` 中的内容，一旦完成，`result` 属性中保存的将是被读取文件的 `ArrayBuffer` 数据对象。
+`readAsBinaryString()` | 开始读取指定的 `Blob` 中的内容。一旦完成，`result` 属性中将包含所读取文件的原始二进制数据。
+`readAsDataURL()` | 开始读取指定的 `Blob` 中的内容。一旦完成，`result` 属性中将包含一个 `data: URL` 格式的 `Base64` 字符串以表示所读取文件的内容。
+`readAsText()` | 开始读取指定的 `Blob` 中的内容。一旦完成，`result` 属性中将包含一个字符串以表示所读取的文件内容。
 
-> `Blob` 对象表示一个不可变、原始数据的类文件对象。它的数据可以按文本或二进制的格式进行读取，也可以转换成 ReadableStream 来用于数据操作。
+> `Blob` 对象表示一个不可变、原始数据的类文件对象。它的数据可以按文本或二进制的格式进行读取，也可以转换成 `ReadableStream` 来用于数据操作。
 
 [`Blob` 参考文档](https://developer.mozilla.org/zh-CN/docs/Web/API/Blob)
 
-- `Blob.slice()` 用于创建一个包含源 Blob的指定字节范围内的数据的新 Blob 对象
+- `Blob.slice()` 用于创建一个包含源 `Blob` 的指定字节范围内的数据的新 `Blob` 对象
 
-  语法：`var blob = instanceOfBlob.slice([start [, end [, contentType]]]};`
+  语法：`const blob = instanceOfBlob.slice([start [, end [, contentType]]])`
   
   参数：
   - `start` <Tag :bordered="false" color="cyan">可选</Tag>
-    代表 Blob 里的下标，表示第一个会被会被拷贝进新的 `Blob` 的字节的起始位置。如果你传入的是一个负数，那么这个偏移量将会从数据的末尾从后到前开始计算。举例来说，-10 将会是 `Blob` 的倒数第十个字节。它的默认值是 0，如果你传入的 start 的长度大于源 `Blob` 的长度，那么返回的将会是一个长度为 0 并且不包含任何数据的一个 `Blob` 对象。
+    代表 `Blob` 里的下标，表示第一个会被拷贝进新的 `Blob` 的字节的起始位置。如果你传入的是一个负数，那么这个偏移量将会从数据的末尾从后到前开始计算。举例来说，`-10` 将会是 `Blob` 的倒数第十个字节。它的默认值是 `0`，如果你传入的 `start` 的长度大于源 `Blob` 的长度，那么返回的将会是一个长度为 `0` 并且不包含任何数据的一个 `Blob` 对象。
   - `end` <Tag :bordered="false" color="cyan">可选</Tag>
-    代表的是 `Blob` 的一个下标，这个下标 -1 的对应的字节将会是被拷贝进新的`Blob` 的最后一个字节。如果你传入了一个负数，那么这个偏移量将会从数据的末尾从后到前开始计算。举例来说， -10 将会是 `Blob` 的倒数第十个字节。它的默认值就是它的原始长度 (size).
+    代表的是 `Blob` 的一个下标，这个下标 `-1` 的对应的字节将会是被拷贝进新的 `Blob` 的最后一个字节。如果你传入了一个负数，那么这个偏移量将会从数据的末尾从后到前开始计算。举例来说，`-10` 将会是 `Blob` 的倒数第十个字节。它的默认值就是它的原始长度 (size).
   - `contentType` <Tag :bordered="false" color="cyan">可选</Tag>
-    给新的 `Blob` 赋予一个新的文档类型。这将会把它的 type 属性设为被传入的值。它的默认值是一个空的字符串。
+    给新的 `Blob` 赋予一个新的文档类型。这将会把它的 `type` 属性设为被传入的值。它的默认值是一个空的字符串。
   返回值：一个新的 `Blob` 对象，它包含了原始 `Blob` 对象的某一个段的数据。
 
 [`File` 参考文档](https://developer.mozilla.org/zh-CN/docs/Web/API/File)
@@ -219,7 +219,7 @@ uploadFile (files) {
   if (files.length) {
     const file = files[0]
     if (file.size > 50 * 1024) { // 校验文件大小
-      this.content = '文件大小不能超过500KB'
+      this.content = '文件大小不能超过50KB'
       this.showTip = true
     } else {
       const fileType = file.type.slice(file.type.indexOf('/') + 1)
@@ -267,7 +267,8 @@ uploadFile (files) {
 
 ### 构造函数
 
--`MutationObserver()`：创建并返回一个新的 `MutationObserver` 它会**在指定的 DOM 发生变化时被调用**
+- `MutationObserver()`：创建并返回一个新的 `MutationObserver`，它会在指定的 DOM 发生变化时被调用
+  - `callback`：每当被指定的节点或子树以及配置项有 DOM 变动时触发，接收两个参数——描述所有改动的 `MutationRecord` 对象数组，以及该 `MutationObserver` 实例
 
 ### 方法
 
@@ -276,11 +277,11 @@ uploadFile (files) {
   - 语法：
 
     ```js
-    const observer = new MutationObserver(callback);
+    // callback 在构造时传入
+    const observer = new MutationObserver(callback)
+    // 开始观察目标节点
+    observer.observe(target, options)
     ```
-
-    - `callback`: 一个回调函数，每当被指定的节点或子树以及配置项有 `DOM` 变动时会被调用。
-    回调函数拥有两个参数：一个是描述所有被触发改动的 `MutationRecord` 对象数组，另一个是调用该函数的 `MutationObserver` 对象。
 
   - 参数：
 
@@ -297,7 +298,7 @@ uploadFile (files) {
 
       - `attributes` <Tag :bordered="false" color="cyan">可选</Tag>
 
-        当为 `true` 时观察所有监听的节点属性值的变化。默认值为 `true`，当声明了 `attributeFilter` 或 `attributeOldValue`，默认值则为 `false`。
+        当为 `true` 时观察所有监听的节点属性值的变化。默认值为 `false`；若只传入了 `attributeOldValue: true` 而没有显式指定 `attributes`，则 `attributes` 会被视为 `true`。
 
       - `attributeFilter` <Tag :bordered="false" color="cyan">可选</Tag>
 
@@ -309,7 +310,7 @@ uploadFile (files) {
 
       - `characterData` <Tag :bordered="false" color="cyan">可选</Tag>
 
-        当为 `true` 时，监听声明的 `target` 节点上所有字符的变化。默认值为 `true`，如果声明了 `characterDataOldValue`，默认值则为 `false`
+        当为 `true` 时，监听声明的 `target` 节点上所有字符的变化。默认值为 `false`；若只传入了 `characterDataOldValue: true` 而没有显式指定 `characterData`，则 `characterData` 会被视为 `true`
 
       - `characterDataOldValue` <Tag :bordered="false" color="cyan">可选</Tag>
 
@@ -445,7 +446,7 @@ if ('IntersectionObserver' in window) {
     console.log('node:', node)
   })
   // 监听单个元素
-  const map = document.getElementById('#map') // 获取元素，等价于this.$refs.map
+  const map = document.getElementById('map') // 获取元素，等价于this.$refs.map
   observer.observe(map) // 监听map对应的元素
 }
 ```

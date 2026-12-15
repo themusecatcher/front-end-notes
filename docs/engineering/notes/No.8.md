@@ -2,11 +2,26 @@
 
 ## `import()` 动态导入与代码分割
 
+代码分割只发生在动态导入上，两者的区别与典型写法放在一张表里：
+
+| 维度 / 场景 | 静态 `import`（静态导入） | 动态 `import()`（动态导入） |
+| :--- | :--- | :--- |
+| **语法** | 顶层声明，路径必须是字符串字面量 | 表达式，可在任意位置，路径可为变量 |
+| **加载时机** | 依赖图构建期确定，被导入模块先于导入者执行 | 运行到该行时才异步加载并执行 |
+| **打包结果** | 并入当前 `chunk`，参与 `tree-shaking` | 代码分割点，产出独立 `chunk`，运行时按需下载 |
+| **失败处理** | 加载失败即整个模块图失败 | 返回 `rejected` 的 `Promise`，可 `catch` |
+| **Vite 开发期** | `transform` 改写成 `URL`，浏览器直接加载 | 执行到时才发请求，没有 `chunk` 概念 |
+| **首屏必需**（入口、`vue`） | `import { createApp } from 'vue'` | 一般不用，反而多一次请求与等待 |
+| **路由 / 组件懒加载** | `import Home from './views/Home.vue'` | `const Home = () => import('./views/Home.vue')` |
+| **条件或事件触发才加载** | 无法用条件包裹，只能写顶层 | `if (isAdmin) await import('./admin.js')` |
+| **大体积低频库**（如 `xlsx`） | `import * as XLSX from 'xlsx'` | `const XLSX = await import('xlsx')` |
+| **拆循环依赖** | `import { b } from './b.js'` | `const { b } = await import('./b.js')` |
+
 在 `Webpack` 和 `Vite` 中，`import()` 动态导入是实现代码分割的关键。为了让你快速了解它们的异同，下面这个表格汇总了核心信息：
 
 | 特性 | `Webpack` | `Vite` |
 | :--- | :--- | :--- |
-| **实现原理** | 通过打包工具在构建时分析并拆分 | 开发阶段依赖**浏览器原生ES模块**，生产阶段使用 **Rollup** 打包 |
+| **实现原理** | 通过打包工具在构建时分析并拆分 | 开发阶段依赖**浏览器原生ES模块**，生产阶段使用 **Rolldown** 打包（`Vite 8` 起；`Vite 7` 及以前为 **Rollup**） |
 | **分割方式** | 1. 动态 `import()` 语法<br>2. 配置 `optimization.splitChunks`<br>3. 多入口点 | 1. 动态 `import()` 语法<br>2. **自定义依赖拆分** (`vendor chunk`)<br>3. 多入口点 (`MPA`) |
 | **输出结果** | 生成独立的 `.js` `chunk` 文件，可通过魔法注释(`/* webpackChunkName: "my-chunk" */`)命名 | 生成独立的 `.js` `chunk` 文件，遵循 `ES` 模块标准 |
 | **优势** | 生态成熟，插件丰富，配置灵活度高 | **开发环境无需打包**，依赖原生`ESM`，加载速度快 |
@@ -100,18 +115,51 @@
 
 `Vite` 在处理代码分割时，开发环境和生产环境有所不同：
 
-1. **开发环境**：`Vite` 的开发服务器直接利用**浏览器对 ES 模块的原生支持**，不对代码进行打包。当遇到 `import()` 语句时，浏览器会直接按需请求对应的模块文件，`Vite` 服务器则会按需编译，实现了真正的按需加载。
-2. **生产环境**：`Vite` 使用 **Rollup** 进行构建打包。`Rollup` 同样支持动态导入语法，会自动将动态 `import()` 语句识别为代码分割点，并将这些异步模块及其依赖打包成独立的 `chunk` 文件（如 `About.[hash].js`）。<br/>
+1. **开发环境**：`Vite` 的开发服务器直接利用**浏览器对 ES 模块的原生支持**，不对代码进行打包。当遇到 `import()` 语句时，浏览器会直接按需请求对应的模块文件，`Vite` 服务器则会按需转换（`transform`），实现了真正的按需加载。<br/>
+  「转换」指 `Vite` 插件管线里「读入源码 → 输出浏览器可执行代码」的整条处理链，钩子名就叫 `transform`；`compile`（编译）只是其中做语言翻译的一步。它实际做的事情有：
+    * **语言编译**：`TS` / `JSX` 由 `Oxc`（`Vite 8` 起；此前为 `esbuild`）剥掉类型生成 `JS`；`.vue` 由 `@vitejs/plugin-vue` 拆成渲染函数 + `JS` + `CSS`（`<style>` 另外发一个 `?vue&type=style` 子请求）；`SCSS` / `Less` 编译成 `CSS`，还能接 `PostCSS` 等插件。
+    * **模块改写**：把 `import` / `import()` 的说明符解析成真实 `URL`——裸导入指向预构建产物（如 `/node_modules/.vite/deps/vue.js?v=xxx`），相对路径补上解析后的查询串；`?url`、`?raw` 这类资源导入也在这里变成 `JS` 导出。
+    * **环境与热更新注入**：替换 `process.env.NODE_ENV`、`import.meta.env.*` 等环境变量；模块里一旦出现 `import.meta.hot`，就注入热更新用的 `import.meta.hot` 上下文，代码才能声明自己是热替换边界（`accept`），让更新止步于该模块而不是整页刷新。
+    * **明确不做**：不校验类型（`TS` 只转译）、不做打包、不重复处理已预构建的依赖；结果按模块缓存，重复请求命中 `ETag` 时直接回 `304`。
+2. **生产环境**：`Vite` 使用 **Rolldown**（`Rust` 编写，`Vite 8` 起）进行构建打包；`Vite 7` 及以前使用 **Rollup**（`TypeScript` 编写）。两者都兼容动态导入语法，会自动将动态 `import()` 语句识别为代码分割点，并将这些异步模块及其依赖打包成独立的 `chunk` 文件（如 `About.[hash].js`）。<br/>
   `Vite` 默认还提供了开箱即用的优化：
-    * **自定义拆包策略**：你可以在 `vite.config.ts` 中通过 `build.rollupOptions.output.manualChunks` 配置更精细的拆包策略。例如：将第三方库（来自 `node_modules`）打包到一个单独的 `vendor` `chunk` 中，以提高浏览器缓存利用率。
+    * **自定义拆包策略**：`Vite 8` 起通过 `build.rolldownOptions.output.codeSplitting.groups` 声明分块组；`Vite 7` 及以前使用 `build.rollupOptions.output.manualChunks`（该选项在 `Vite 8` 中函数形式已废弃、对象形式已移除）。例如：将第三方库（来自 `node_modules`）打包到一个单独的 `vendor` `chunk` 中，以提高浏览器缓存利用率。
 
 #### ⚙️ 手动配置与优化代码分割
 
 <br/>
 
-虽然 `Vite` 提供了开箱即用的代码分割，但你也可以通过配置实现更精细化的控制。
+虽然 `Vite` 提供了开箱即用的代码分割，但你也可以通过配置实现更精细化的控制。下面按版本给出写法，`Vite 8` 起旧的 `build.rollupOptions` 仍可用（自动转换为 `build.rolldownOptions`，但会给出废弃警告）。
 
-1. 自定义第三方库的拆分策略<br/>
+1. `Vite 8` 起：用 `codeSplitting.groups` 声明分块组<br/>
+  `Rolldown` 不再推荐回调式的 `manualChunks`，改为声明式的分块组：每组用 `test` 匹配模块、`name` 指定 `chunk` 名，还可用 `priority`、`minSize`、`maxSize` 控制合并与拆分，比 `manualChunks` 更接近 `webpack` 的 `splitChunks`。
+
+  ```js
+  // vite.config.js
+  import { defineConfig } from 'vite'
+
+  export default defineConfig({
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              // 将大体积的依赖拆分成独立的 chunk
+              { name: 'lodash', test: /node_modules[\\/]lodash/ },
+              { name: 'element-plus', test: /node_modules[\\/]element-plus/ },
+              // 其他依赖归到 vendor 块
+              { name: 'vendor', test: /node_modules/ }
+            ]
+          }
+        }
+      }
+    }
+  })
+  ```
+
+  > 使用 `codeSplitting` 时 `Rolldown` 会额外生成 `runtime.js`，保证运行时代码先于其他 `chunk` 执行，避免分块后循环引用导致的执行顺序错误。
+
+2. `Vite 7` 及以前：用 `manualChunks` 函数形式<br/>
   通过 `build.rollupOptions.output.manualChunks`，你可以手动将特定的第三方库拆分到独立的`chunk`中。这有助于更好地利用浏览器缓存。
 
   ```js
@@ -142,8 +190,8 @@
   })
   ```
 
-2. 使用对象形式简化配置<br/>
-  对于明确的库，你也可以使用对象形式配置 `manualChunks`，更为直观。
+3. `Vite 7` 及以前：用 `manualChunks` 对象形式<br/>
+  对于明确的库，对象形式更直观（`Vite 8` 已移除该形式，需改用上面的 `codeSplitting.groups`）。
 
   ```js
   // vite.config.js
@@ -181,23 +229,31 @@
   ```
 
 2. **构建过程与输出优化**
-    * **代码分割与手动分块**：利用 `Rollup` 的 `manualChunks` 避免 `vendor` 块过大。
+    * **代码分割与手动分块**：用 `codeSplitting.groups`（`Vite 8` 起）或 `manualChunks`（`Vite 7` 及以前）把大体积依赖拆出去，避免单个 `vendor` 块过大，具体写法见上文「手动配置与优化代码分割」。
+
+    * **使用 `Oxc` 压缩**：`Oxc` 是 `Rust` 写的 `JS` / `TS` 工具链（解析 + 转换 + 压缩，不负责打包），`Vite 8` 用它接替 `esbuild` 的转换与压缩职责；`Vite 7` 及以前默认使用 `esbuild`（`Go`），两者都比 `terser` 快很多；`minify: 'esbuild'` 在 `Vite 8` 中已废弃，且需自行安装 `esbuild`。
 
       ```js
       export default defineConfig({
         build: {
-          rollupOptions: {
+          minify: 'oxc' // Vite 8 默认值，通常无需设置；Vite 7 及以前为 'esbuild'
+        }
+      })
+      ```
+
+    * **移除调试代码**：`console` / `debugger` 在转换或压缩阶段删除，注释在压缩时通常已被去掉。按版本给两种原生写法，需要更细粒度控制时再用 `terser`：
+
+      `Vite 8`（`Oxc` 压缩器，压缩选项走 `Rolldown` 的输出配置）：
+
+      ```js
+      export default defineConfig({
+        build: {
+          rolldownOptions: {
             output: {
-              manualChunks(id) {
-                if (id.includes('node_modules')) {
-                  // 将大体积的依赖拆分成独立的 chunk
-                  if (id.includes('lodash')) {
-                    return 'lodash'
-                  }
-                  if (id.includes('element-plus')) {
-                    return 'element-plus'
-                  }
-                  return 'vendor' // 其他依赖
+              minify: {
+                compress: {
+                  dropConsole: true, // 等价于 terser 的 drop_console
+                  dropDebugger: true
                 }
               }
             }
@@ -206,51 +262,43 @@
       })
       ```
 
-    * **使用 `esbuild` 压缩**：`Vite` 默认使用 `esbuild` 进行压缩，这比 `terser` 快很多。
+      `Vite 7` 及以前（`esbuild` 在转换阶段直接删除）：
 
       ```js
       export default defineConfig({
-        build: {
-          minify: 'esbuild' // 默认值，通常无需设置
+        esbuild: {
+          drop: ['console', 'debugger']
         }
       })
       ```
 
-    * **移除调试代码**：生产构建时移除 `console`、`debugger` 和注释 语句。
+      需要只删部分调用（如保留 `console.error`）、或用 `pure_funcs` 精细处理时，改用 `terser`（`Vite 8` 仍支持，需自行安装 `terser`）：
 
       ```js
       export default defineConfig({
         build: {
           minify: 'terser',
           terserOptions: {
-            // 在打包代码时移除 console、debugger 和 注释
             compress: {
-              /* (default: false) -- Pass true to discard calls to console.* functions.
-                If you wish to drop a specific function call such as console.info and/or
-                retain side effects from function arguments after dropping the function
-                call then use pure_funcs instead
-              */
-            /**
-              * 如果在调试控制台中打印了某个对象，则调试控制台就持有了对该对象的引用，该对象就无法被回收了，会导致内存泄露
-              * 经过验证，只有 devtools 打开时，console 打印才会引起内存泄漏的，如果不打开控制台，console 是不会引起内存变化的。
-              */
-              drop_console: isBuild, // 生产环境时移除 console
-              drop_debugger: isBuild
+              drop_console: true,
+              drop_debugger: true
             },
             format: {
-              comments: isBuild // 生产环境时删除注释 comments
+              comments: false // 删除注释
             }
           }
         }
       })
       ```
 
-    * **资源内联与压缩**：小资源自动转 `Base64` 减少请求；使用 `vite-plugin-compression` 生成 `Gzip` 或 `Brotli` 压缩文件。
+      > 注意：`dropConsole` / `drop_console` 会把整个调用连同实参一起删除，实参里的副作用也会丢；另外 `console` 打印的对象会被 DevTools 持有引用——只有控制台打开时才会引发内存泄漏，这也是生产环境不保留 `console` 的原因之一。
+
+    * **资源内联与压缩**：构建时由 `Vite` 把小于 `assetsInlineLimit`（默认 `4KB`）的资源转成 `data:` URI 内联进 `CSS` / `JS`，省掉一次 `HTTP` 请求；再用 `vite-plugin-compression` 生成 `Gzip` 或 `Brotli` 压缩文件。
 
 3. **开发阶段优化**
     * **精简插件**：仅在必要时使用插件，并确保插件是高效的。避免多个插件做同一件事。
     * **避免桶文件 (Barrel Files)**：直接导入模块的具体路径（如 `import { slash } from './utils/slash.js'`），而非通过索引文件（如 `import { slash } from './utils'`），以减少不必要的文件加载和编译，提升页面加载速度。
-    * **预热常用文件**：对于转换时间较长的文件或者预计某些文件将被短时间内请求，使用 `server.warmup` 选项提前转换和缓存它们，可以在服务器启动时提高初始页面加载速度，并防止转换瀑布。
+    * **预热常用文件**：对于转换时间较长的文件或者预计某些文件将被短时间内请求，使用 `server.warmup` 选项提前转换和缓存它们，可以在服务器启动时提高初始页面加载速度，并防止转换瀑布——它启动后在后台用与真实请求相同的转换管线把这些文件预跑一遍，因此只对首次加载有效，文件改动后仍要重新转换。
 
     ```js
     // vite.config.js
@@ -264,11 +312,11 @@
     })
     ```
 
-4. **使用构建分析工具**：使用 `rollup-plugin-visualizer` 分析构建产物，识别体积过大的模块并针对性优化。
+4. **使用构建分析工具**：使用 `rollup-plugin-visualizer` 分析构建产物，识别体积过大的模块并针对性优化。它是 `Rollup` 插件，但官方同时支持 `Vite` 与 `Rolldown`，`Vite 7` / `Vite 8` 都能用；`Vite 8` 需插件 `7.1` 及以上（旧版本的类型从 `rollup` 导入，而 `Vite 8` 不再附带 `rollup`，`TS` 配置会直接报错）。
 
     ```js
     import { defineConfig } from 'vite'
-    import visualizer from 'rollup-plugin-visualizer'
+    import { visualizer } from 'rollup-plugin-visualizer'
 
     export default defineConfig({
       plugins: [
@@ -293,9 +341,9 @@
 
 | 特性对比 | Vite | Webpack (开发模式) |
 | :---------- | :---------- | :------- |
-| **开发服务器启动** | **无需打包**，利用浏览器原生 `ESM`，按需编译 | 需预先打包所有模块，项目大时慢 |
+| **开发服务器启动** | **无需打包**，利用浏览器原生 `ESM`，按需转换编译（`transform`） | 需预先打包所有模块，项目大时慢 |
 | **热更新 (HMR)**  | **更迅速**，仅编译修改文件 | 需重新构建相关依赖链，反应速度慢 |
-| **生产构建**     | 使用 **Rollup**，输出高度优化代码 | 使用自身打包机制 |
+| **生产构建**     | 使用 **Rolldown**（`Vite 8` 起；`Vite 7` 及以前为 **Rollup**），输出高度优化代码 | 使用自身打包机制 |
 | **处理 Vue 单文件** | 深度集成，通过 `@vitejs/plugin-vue` 按需编译 | 依赖 `vue-loader` |
 | **TypeScript**   | 默认支持 **`.ts` 文件转译** (仅转译，不校验) | 需额外配置 `ts-loader` 等 |
 
@@ -319,7 +367,7 @@
 | :--- | :--- | :--- |
 | **使用默认值** | 小于 **4KB** 的资源自动内联为 `Base64`。 | 这是 `Vite` 的初始配置，无需额外设置。 |
 | **自定义阈值** | 在 `vite.config.js` 中调整 `build.assetsInlineLimit` 的值。 | 设置为 `0` 可**完全禁用**资源内联。 |
-| **开发环境强制内联** | 默认行为不确定，但可通过插件等特殊手段实现。 | `Vite` 默认情况下在开发和生产环境的内联行为可能不同。 |
+| **开发环境的内联行为** | 开发环境由 `dev server` 直接把资源以 `URL` 形式提供，不做 `base64` 内联；`assetsInlineLimit` 主要作用于生产构建。 | 开发与生产的资源处理路径不同。 |
 
 ### 📝 实用建议与注意事项
 

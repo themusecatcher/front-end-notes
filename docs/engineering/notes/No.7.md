@@ -186,6 +186,23 @@
 
 ### 最佳实践与总结
 
+<br/>
+
+**先澄清一个容易误解的点：`CDN` 有两种加速，作用完全不同。**
+
+* **静态加速（缓存）**：把资源**存**在边缘节点，下次直接命中，不回源。所以下表判断“能不能放 `CDN`”，看的是资源的**可缓存性**——是否公共、是否长期不变、是否量大。
+* **动态加速（全站加速 / `DCDN`）**：**不缓存**，只优化“客户端 → 边缘节点 → 源站”这段回源链路——优质骨干网与智能路由、边缘节点到源站的长连接复用、`TLS` 就近终结（省掉每次回源握手）、`QUIC` 与丢包重传优化。
+
+因此下文说的“**不推荐放 CDN**”，准确含义是“**不要交给 `CDN` 的缓存**”，而不是“**不要经过 `CDN` 的网络**”。动态接口恰恰是动态加速的目标场景：它照样每次回源，只是回源这段更快、更稳。
+
+但动态加速用在“实时小文件”上并不总是划算：
+
+1. **多一跳中转**：直连源站只有一段链路，走 `CDN` 变成“客户端 → 边缘 → 源站”两段。当用户本身离源站很近（如同城）时，边缘节点反而多一次中转与解析，可能比直连更慢——这正是表格里写“**可能**直接回源更快”的原因。
+2. **收益取决于链路质量**：跨地域、跨运营商、跨国、弱网丢包场景下，动态加速的骨干网与 `QUIC` 优势明显，此时实时内容走 `DCDN` 通常**优于**直连源站；同城高速链路下则基本打平甚至略亏。
+3. **省不下带宽还要多付钱**：动态加速的缓存命中率接近 `0`，每次都要回源，`CDN` 在这里省不掉源站带宽，还要额外支付回源流量与加速费用。
+
+另外，真正的实时行情这类数据，比“要不要放 `CDN`”更关键的是**传输方式**：用 `WebSocket` / `SSE` 长连接推送，远优于前端定时轮询一个 `JSON` 文件——轮询方案即使链路再快，也会因为**轮询间隔**而延迟，还把请求量放大 `N` 倍。
+
 | 资源类型 | 推荐做法 | 原因 |
 | :--- | :--- | :--- |
 | **公共前端资源**<br>(`JS`, `CSS`, 字体, 公共图片) | **强烈推荐放CDN** | 用户受益最大，缓存效果好，能显著提升网站性能。 |
@@ -213,7 +230,7 @@
 
 1. **内容异步加载**：`SPA` 的核心是 `JavaScript`。浏览器初始加载的只是一个近乎空的 `HTML` 外壳（一个 `<div id="app"></div>`）和一堆 `JS` 文件。页面的真实内容是通过 `JS` 执行后，再通过 `Ajax` 异步请求数据并渲染到页面上的。
 2. **搜索引擎爬虫的抓取机制**：
-    - **传统爬虫（如早期的 Googlebot）**：它们像是一个没有 `JavaScript` 引擎的浏览器，只能看到初始的 HTML 外壳，无法获取异步加载的内容。因此，它们认为你的页面是“空”的。
+    - **传统爬虫（如早期的 Googlebot）**：它们像是一个没有 `JavaScript` 引擎的浏览器，只能看到初始的 `HTML` 外壳，无法获取异步加载的内容。因此，它们认为你的页面是“空”的。
     - **现代爬虫（如当前的 Googlebot）**：虽然 `Google` 宣称其爬虫已经能够执行 `JavaScript` 并等待页面渲染，但这个过程依然存在挑战：
         - **渲染延迟**：爬虫资源有限，它不会像真实用户那样等待很长时间。如果你的应用过大、`JS` 文件加载过慢，爬虫可能等不及内容渲染完成就离开了。
         - **复杂性**：复杂的 `JS` 应用（如状态管理、路由懒加载）可能会让爬虫解析起来更加困难，导致索引不准确。
@@ -261,9 +278,40 @@
 * **缺点**：
     * **只适用于内容变化不频繁的页面**：如果页面数据需要频繁更新（如用户 dashboard、社交动态），每次更新都需要重新构建和部署整个站点。
 * **技术栈**：
-    * **Next.js**、**Gatsby**（React）：同时支持 `SSG` 和 `SSR`。
-    * **Nuxt.js**、**VitePress**（Vue）：同样支持 `SSG`。
+    * **Next.js**（React）：同时支持 `SSG` 和 `SSR`。
+    * **Gatsby**（React）：以 `SSG` 为主，`SSR` 仅通过 `getServerData` 提供有限支持。
+    * **Nuxt.js**（Vue）：同时支持 `SSR` 和 `SSG`，还能用 `routeRules` 按路由混合渲染。
+    * **VitePress**（Vue）：以 `SSG` 为主，为 `Markdown` 文档站做了专门优化。
     * **Hexo**、**Jekyll**（传统静态站点生成器）。
+
+#### 延伸：Nuxt 支持 `SSG`，为什么 Vue 生态还要推荐 VitePress？
+
+<br/>
+
+（注：`Nuxt.js` 是 `Nuxt 2` 时代的叫法，`Nuxt 3` 起官方统一称 `Nuxt`，下文不再区分。）
+
+两者不是「能力层级」的关系，而是**产品定位**不同：`SSG` 只是一种输出形态，框架真正决定的是——为了产出这份静态 `HTML`，构建时要把多少东西跑起来。
+
+* **VitePress 的构建**：把 `.md` 编译成 `Vue` 单文件组件，再做一次预渲染，渲染管线里只有「页面 + 主题布局」。
+* **Nuxt 的构建**：`nuxt generate` 会让 `Nitro` 带着**完整的应用上下文**把所有路由请求一遍——插件、路由中间件、`useAsyncData`/`useFetch`、`runtimeConfig` 全都要跑通，最后才输出 `HTML` 和 `_payload.json`。
+
+也就是说，用 `Nuxt` 做文档站，等于为了预渲染几页 `Markdown`，先把整个应用框架跑起来。具体差异如下：
+
+| 对比项 | VitePress | Nuxt（+ `@nuxt/content`） |
+| :--- | :--- | :--- |
+| **定位** | 面向文档的 `SSG` | 全栈应用框架，`SSG` 只是它的部署方式之一 |
+| **内容源** | `Markdown` 即路由，文件路径就是页面路径 | `pages/*.vue` 即路由，`Markdown` 需额外引入 `@nuxt/content` |
+| **默认主题** | 导航、侧边栏、搜索、暗色模式、代码组开箱可用 | 无默认主题，布局与样式需自行搭建 |
+| **运行时产物** | 纯静态文件，不含服务端逻辑 | 基于 `Nitro`，自带 `server/` 路由、中间件、缓存等概念 |
+| **渲染与缓存策略** | 全站统一，只有构建期预渲染 | 可用 `routeRules` 按路由分别指定 `SSR`/`SSG`/`ISR`/`SWR`/`CSR` |
+| **更适合** | 文档、手册、博客、官网 | 电商、后台、需要登录或实时数据的应用 |
+
+**判断口径：**
+
+* 以内容为主、交互很浅（文档、博客、官网）→ 用 `VitePress`，配置更少、产物更小。
+* 有登录鉴权、实时数据、复杂交互示例，或未来可能上 `SSR` → 用 `Nuxt`，`SSG` 只是其中一种部署方式。
+
+另外，两者的分工也是刻意的：`VitePress` 是 Vue 官方长期推荐的静态站点方案（`vuejs.org` 自身就用它，而 `VuePress 2` 已移交社区维护）；`Nuxt` 由 NuxtLabs 团队独立维护，定位是对标 `Next.js` 的全栈框架。
 
 #### 方案三：动态渲染（Dynamic Rendering）
 
@@ -342,7 +390,7 @@
 - **客户端渲染**：在浏览器中通过 `JavaScript` 动态生成内容
 - **前后端分离**：前端负责 `UI` 渲染，后端提供 `API` 接口
 - **交互体验好**：页面切换流畅，无刷新体验
-- **首次加载慢**：需要下载所有必要的 `JavaScript` 文件
+- **首次加载慢**：必须先下载并执行首屏所需的 `JavaScript`，才能看到内容
 
 #### 代码示例
 
@@ -362,10 +410,8 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
 
 const data = ref(null)
-const route = useRoute()
 
 onMounted(async () => {
   // 客户端获取数据
@@ -385,14 +431,16 @@ onMounted(async () => {
 
 <br/>
 
-`SSR` 是在服务器端生成完整的 `HTML` 页面，然后发送到客户端显示。
+`SSR` 是在服务器端把组件树渲染成完整的 `HTML` 页面，再发送给浏览器。
 
 #### 特点
 
-- **服务端渲染**：`HTML` 在服务器端生成
-- **首屏加载快**：用户直接看到完整内容
-- **SEO 友好**：搜索引擎可以直接抓取内容
-- **服务器压力大**：每次请求都需要服务器渲染
+- **服务端渲染**：每次请求都由服务端执行一次渲染，产出完整 `HTML`
+- **首屏内容更快可见**：`HTML` 到达即有内容，不必等 `JS` 下载并执行完（但渲染耗时会计入 `TTFB`）
+- **SEO 友好**：爬虫拿到的是带完整内容的 `HTML`，不必执行 `JS`
+- **服务器压力随流量上涨**：不加缓存时每次请求都要重跑渲染；高流量下需配合页面 / `CDN` 缓存（见后文 `ISR` / `SWR`）
+
+> 注意：`SSR` 的「实时」指**每次请求都重新渲染**，不等于数据一定最新——取数链路若有缓存，`HTML` 内容照样会滞后。
 
 #### 代码示例
 
@@ -409,12 +457,9 @@ onMounted(async () => {
 </template>
 
 <script setup>
-// 服务端数据获取
-const { data: post } = await useAsyncData('post', () => 
-  $fetch(`/api/posts/${route.params.id}`)
-)
+const route = useRoute()
 
-// 或者使用 useFetch 简写
+// 服务端数据获取（useFetch 等价于 useAsyncData + $fetch）
 const { data: post } = await useFetch(`/api/posts/${route.params.id}`)
 
 // SEO 配置
@@ -428,15 +473,15 @@ useSeoMeta({
 #### 服务端渲染流程
 
 ```js
-// 1. 接收请求
-app.get('*', async (req, res) => {
+// 1. 接收请求（Express 5 的通配符必须具名，/{*splat} 同时匹配 /）
+app.get('/{*splat}', async (req, res) => {
   // 2. 数据获取（不涉及 DOM）
   const data = await fetchData(req.url)
   
   // 3. 创建 Redux store（纯 JavaScript）
   const store = createStore(reducer, data)
   
-  // 4. 虚拟 DOM 渲染（无真实 DOM）
+  // 4. 构建元素树（纯 JS 对象，仍无真实 DOM）
   const appVirtualTree = (
     <Provider store={store}>
       <App />
@@ -464,22 +509,26 @@ app.get('*', async (req, res) => {
 })
 ```
 
+> `JSON.stringify` 的结果直接内联进 `<script>` 有 `XSS` 风险（数据里含 `</script>` 会截断标签），生产环境需要转义。
+
 #### 为什么需要客户端注水（水合 hydration）？
 
 ```js
-// 服务端渲染结果：
-// <button>点击我</button>  ← 静态 HTML，没有事件
+// 服务端返回的 HTML：
+// <button>点击我</button>  ← 只是静态标签，没有任何事件监听
 
-// 客户端注水后：
-// <button onclick="handleClick">点击我</button>  ← 添加了交互能力
+// 客户端注水（hydrate）：
+// 复用这份 DOM，为它补上事件监听和组件状态  ← 按钮才真正可交互
 ```
+
+水合的关键是**复用**服务端给的 `DOM` 节点，而不是丢弃后重新创建，否则服务端渲染的收益就白费了。
 
 #### `SSR` 渲染的本质
 
-- ✅ 不是操作真实 `DOM` - 服务端没有 `DOM` `API`
-- ✅ 是虚拟 `DOM` 到字符串的序列化 - 纯字符串操作
-- ✅ 只执行渲染相关的生命周期 - 不执行 `DOM` 依赖的方法
-- ✅ 结果是静态 `HTML` 字符串 - 没有事件绑定等交互功能
+- 不是操作真实 `DOM` - 服务端没有 `DOM` `API`
+- 是虚拟 `DOM` 到字符串的序列化 - 纯字符串操作
+- 只执行不依赖 `DOM` 的生命周期 - `onMounted` 一类会直接跳过
+- 结果是静态 `HTML` 字符串 - 没有事件绑定等交互功能
 
 #### 总结
 
@@ -526,17 +575,12 @@ app.get('*', async (req, res) => {
 </template>
 
 <script setup>
-// 构建时获取数据
+// 构建时获取数据（Nuxt Content v3 改用 queryCollection('blog').order('date', 'DESC').all()）
 const { data: posts } = await useAsyncData('posts', () => 
   queryContent('blog')
     .sort({ date: -1 })
     .find()
 )
-
-// 配置静态生成
-definePageMeta({
-  // 可以添加页面元信息
-})
 </script>
 ```
 
@@ -545,7 +589,7 @@ definePageMeta({
 | 特性 | SPA | SSR | SSG |
 |------|-----|-----|-----|
 | **渲染位置** | 客户端 | 服务端 | 构建时 |
-| **渲染方式** | 在浏览器中动态渲染 | 在服务器端渲染成`HTML` | 在构建时预渲染成`HTML` |
+| **渲染方式** | 在浏览器中动态渲染 | 在服务器端生成 `HTML` 字符串 | 在构建时预渲染成 `.html` 文件 |
 | **首屏加载** | 较慢 | 快 | 极快 |
 | **SEO** | 差 | 好 | 好 |
 | **服务器压力** | 小 | 大 | 无 |
@@ -576,6 +620,82 @@ definePageMeta({
 - 对 `SEO` 要求高
 - 希望降低服务器成本
 
+### 补充：ISR 与 SWR（静态与动态之间的中间态）
+
+<br/>
+
+`SSR` 和 `SSG` 各有一个死穴：前者每次请求都要渲染，成本随流量线性上涨；后者内容一变就得重建整站。`ISR` 和 `SWR` 就是补这两个洞的产物，本质都是**先给旧的，后台再换新的**。
+
+#### ISR（增量静态再生 `Incremental Static Regeneration`）
+
+一个页面的完整生命周期：
+
+1. **生成并缓存**：`Next.js` 在 `next build` 时按 `generateStaticParams` 预渲染；`Nuxt` 的 `isr` / `swr` 规则则在首个请求时按需渲染。产物写入缓存，并记下一个 `TTL`（例如 3600 秒）。
+2. **`TTL` 内**：所有请求直接读缓存，不触发渲染，等价于静态页。
+3. **`TTL` 过期后的第一个请求**：立刻返回**旧的** `HTML`（用户无需等待），同时在后台异步重新渲染。
+4. **之后的请求**：拿到新版本。
+
+关键在「增量」二字：**不重建整站，只重生被访问到的那一页**。所以它同时拿到了 `SSG` 的读取速度和接近 `SSR` 的新鲜度。
+
+#### SWR（陈旧内容先返回 `Stale-While-Revalidate`）
+
+它原本是一个 `HTTP` 缓存语义（`Cache-Control: stale-while-revalidate=600`），后来被框架借用成页面级的缓存策略，行为与 `ISR` 几乎一致：**先返回过期但可用的响应，后台再异步验证并更新**。
+
+在 `Nuxt` 中，两者的实际差别是**缓存放哪一层**：
+
+* `swr`：在服务端或反向代理缓存整份响应（`Nitro` 的 `node-server` 预设就能做到）。
+* `isr`：能力类似，额外支持 `CDN` 层缓存（官方文档注明目前仅 `Netlify`、`Vercel` 支持）。
+
+记法：**单机服务扛量用 `swr`，想让 `CDN` 分担用 `isr`。**
+
+#### 五种模式的统一对比
+
+| 模式 | `HTML` 生成时机 | 内容新鲜度 | 服务器压力 | 内容更新要重新构建 | 典型案例 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **CSR**（`SPA`） | 浏览器运行时 | 实时 | 无 | 否 | 后台系统、登录后的控制台 |
+| **SSR** | 每次请求 | 实时 | 高 | 否 | 依赖登录态、要求绝对新鲜的页面 |
+| **SSG** | 构建时一次性 | 冻结到下次部署 | 无 | 是 | 文档、博客、官网 |
+| **ISR** | 构建时预渲染（未列举的路径按需生成），`TTL` 到期后后台再生 | 滞后一个 `TTL` | 低 | 否 | 商品详情、`CMS` 内容页 |
+| **SWR** | 首次请求生成，`TTL` 到期后后台再生 | 滞后一个 `TTL` | 低 | 否 | 列表页、可容忍短暂陈旧的接口 |
+
+**判断口径：**
+
+* 内容**对所有人一致、且几乎不变** → `SSG`
+* 内容**会变、但不要求秒级** → `ISR` / `SWR`
+* 内容**必须按人 / 按秒实时** → `SSR`（不需要 `SEO` 时直接用 `CSR`）
+* **只有登录后才能看、且完全不需要 `SEO`** → `CSR`
+
+#### 在框架里怎么配置
+
+```ts
+// Nuxt：一张 routeRules 表，按路由分流
+export default defineNuxtConfig({
+  routeRules: {
+    '/': { prerender: true },      // SSG
+    '/blog/**': { isr: 3600 },     // ISR：1 小时后后台再生
+    '/products/**': { swr: 600 },  // SWR：服务端缓存 10 分钟
+    '/admin/**': { ssr: false },   // CSR
+  },
+})
+```
+
+```ts
+// Next.js：定时再生在页面里导出
+export const revalidate = 60
+```
+
+```ts
+// Next.js：按需再生，由 CMS 的 webhook 触发
+import { revalidatePath } from 'next/cache'
+
+export async function POST() {
+  revalidatePath('/blog/123')
+  return Response.json({ ok: true })
+}
+```
+
+> `Next.js 16` 对缓存相关 API 做过调整，具体参数以所用版本的官方文档为准。
+
 ### 现代框架的混合使用
 
 <br/>
@@ -583,19 +703,14 @@ definePageMeta({
 现代框架如 `Next.js`、`Nuxt.js` 支持混合模式：
 
 ```js
-// Next.js 混合示例
-export default function HybridPage({ data }) {
-  return <div>{data}</div>
-}
-
-// 部分页面使用 SSG
+// Next.js Pages Router：一个页面文件只选一种策略
+// pages/blog/index.js —— SSG 页面（构建时取数）
 export async function getStaticProps() { /* ... */ }
 
-// 部分页面使用 SSR  
+// pages/admin/index.js —— SSR 页面（每次请求取数，不能和 getStaticProps 同文件）
 export async function getServerSideProps() { /* ... */ }
-
-// 部分页面使用客户端渲染
-// 不导出任何 getStaticProps 或 getServerSideProps
 ```
+
+不导出这两个函数的页面会被自动预渲染成静态页（`Automatic Static Optimization`），并不会变成客户端渲染；要在浏览器端取数，得把请求放进 `useEffect`。
 
 这样可以根据不同页面的需求选择最合适的渲染策略，在性能、`SEO` 和用户体验之间取得最佳平衡。

@@ -98,7 +98,7 @@ someOtherNode.textContent = string
 
 - `textContent` 会获取所有元素的内容，包括 `<script>` 和 `<style>` 元素，然而 `innerText` 只展示给人看的元素。
 - `textContent` 会返回节点中的每一个元素。相反，`innerText` 受 `CSS` 样式的影响，并且不会返回隐藏元素的文本，
-  - 此外，由于 `innerText` 受 CSS 样式的影响，**它会触发回流（ reflow ）去确保是最新的计算样式**。（回流在计算上可能会非常昂贵，因此应尽可能避免。）
+  - 此外，`innerText` 依赖渲染结果（哪些元素可见、文本如何换行），所以读取时会**强制布局（回流）**，否则拿不到准确值。（布局在计算上可能会非常昂贵，因此应尽可能避免。）
 - 与 `textContent` 不同的是，在 Internet Explorer (小于和等于 11 的版本) 中对 innerText 进行修改，不仅会移除当前元素的子节点，而且还会永久性地破坏所有后代文本节点。在之后不可能再次将节点再次插入到任何其他元素或同一元素中。
 
 ### 与 innerHTML 的区别
@@ -130,41 +130,21 @@ document.getElementById("divA").textContent = "This text is different!"
 
 ## File对象转Blob
 
-<input
-  ref="upload"
-  type="file"
-  accept="image/*"
-  @change="uploadFile" />
-
-<script>
-function uploadFile (e) { // 统一上传文件方法
-  const files = e.target.files
-  console.log('files:', files)
-  if (files.length) {
-    const file = files[0]
-    console.log('file', file)
-    const type = file.type
-    const reader = new FileReader()
-    reader.readAsArrayBuffer(file)
-    reader.onload = () => {
-      const blob = new Blob([ reader.result ], { type })
-      console.log('blob:', blob)
-    }
-  }
-}
-</script>
+```html
+<input ref="upload" type="file" accept="image/*" @change="uploadFile" />
+```
 
 ```js
-uploadFile (files) { // 统一上传文件方法
+uploadFile (e) {
+  const files = e.target.files // 直接接收 files 参数时改成 uploadFile(files)
   console.log('files:', files)
   if (files.length) {
     const file = files[0]
-    console.log('file', file)
     const type = file.type
     const reader = new FileReader()
     reader.readAsArrayBuffer(file)
     reader.onload = () => {
-      const blob = new Blob([ reader.result ], { type })
+      const blob = new Blob([reader.result], { type })
       console.log('blob:', blob)
     }
   }
@@ -188,60 +168,21 @@ if (Object.prototype.toString.call(boy.age) === '[object Object]') {
   console.log('boy.age is object')
 }
 
-// ③检测对象是否为空
-if (JSON.stringify(boy.age) === '{}') {
+// ③检测对象是否为空（JSON.stringify 遇到 { a: undefined } 也会输出 '{}'，不可靠）
+if (Object.keys(boy.age ?? {}).length === 0) {
   console.log('boy.age is {}')
 }
 
 // ④检测变量是否存在
-// curry未声明 或者 声明未赋值 var/let curry
-if (curry === 'undefined') {
-  console.log('curry is undefined')
-} else {
-  console.log('curry is defined')
-}
+// curry 未声明时，直接访问会抛 ReferenceError，因此不能这样判断：
+// if (curry === 'undefined') { ... }
 
+// 正确做法：使用 typeof（未声明也不会报错）
 if (typeof curry === 'undefined') {
   console.log('curry is undefined')
 } else {
   console.log('curry is defined')
 }
-```
-
-## [Document.createDocumentFragment()](https://developer.mozilla.org/zh-CN/docs/Web/API/Document/createDocumentFragment)
-
-创建一个新的空白的文档片段 ( `DocumentFragment` (en-US))。
-
-- 语法
-
-  ```js
-  let fragment = document.createDocumentFragment() // fragment 是一个指向空DocumentFragment对象的引用
-  ```
-
-- 描述
-
-  `DocumentFragments` (en-US) 是 `DOM` 节点。它们不是主 `DOM` 树的一部分。通常的用例是创建文档片段，将元素附加到文档片段，然后将文档片段附加到 `DOM` 树。在 `DOM` 树中，文档片段被其所有的子元素所代替。
-
-  **因为文档片段存在于内存中，并不在 `DOM` 树中，所以将子元素插入到文档片段时不会引起页面回流（对元素位置和几何上的计算）。因此，使用文档片段通常会带来更好的性能。**
-
-### 示例
-
-```html
-<ul id="ul"></ul>
-```
-
-```js
-var element = document.getElementById('ul') // assuming ul exists
-var fragment = document.createDocumentFragment()
-var browsers = ['Firefox', 'Chrome', 'Opera', 'Safari', 'Internet Explorer']
-
-browsers.forEach(function (browser) {
-  var li = document.createElement('li')
-  li.textContent = browser
-  fragment.appendChild(li)
-})
-
-element.appendChild(fragment) // 一次性插入。可以避免每次插入时导致的回流和重绘
 ```
 
 ## [Web Worker](https://developer.mozilla.org/zh-CN/docs/Web/API/Web_Workers_API)
@@ -259,7 +200,7 @@ element.appendChild(fragment) // 一次性插入。可以避免每次插入时�
 <br/>
 
 如果文档不允许启动 `worker`，则会引发 `SecurityError`
-如果脚本之一的 `MIME` 类型为 `text/csv`, `image/*`, `video/*`或 `audio/*`, 则会引发 `NetworkError`。它应该始终是 `text/javascript`。
+如果 `worker` 脚本的 `MIME` 类型不是 JavaScript MIME 类型（如 `text/javascript`、`application/javascript`），则会引发 `NetworkError`。
 如果 `aURL` 无法解析，则引发 `SyntaxError`。
 
 - `aURL`: 是一个 `DOMString` 表示 **worker 将执行的脚本的 URL**。它**必须遵守同源策略**。
@@ -283,9 +224,41 @@ element.appendChild(fragment) // 一次性插入。可以避免每次插入时�
 
 `worker` 可以依次生成新的 `worker`，只要这些 `worker` 与父页面托管在同一个 `origin` 中。此外，`worker` 可以通过 `XMLHttpRequest` 来访问网络，但 `XMLHttpRequest` 的 `responseXML` 和 `channel` 属性始终返回 `null`。
 
+### 多个 Worker 的通信
+
+`Worker` 之间**没有相互引用**，无法直接调用对方，通信必须显式建立通道：
+
+| 方式 | 做法 | 特点 |
+| --- | --- | --- |
+| 主线程中转 | A 发给主线程，主线程再 `postMessage` 给 B | 最简单，多一次转发，消息都过主线程 |
+| `MessageChannel` | 主线程把 `port1` / `port2` 分别 `transfer` 给 A、B | A、B 点对点直连，不经过主线程 |
+| `BroadcastChannel` | 同源上下文 `new BroadcastChannel('频道名')` | 一对多广播，无法定向；发送者收不到自己发的消息 |
+
+```js
+// 主线程中转
+workerA.onmessage = (e) => workerB.postMessage(e.data)
+```
+
+```js
+// MessageChannel 直连：MessagePort 是可转移对象，必须放进 transfer 数组
+const channel = new MessageChannel()
+workerA.postMessage({ port: channel.port1 }, [channel.port1])
+workerB.postMessage({ port: channel.port2 }, [channel.port2])
+```
+
+**消息顺序**：
+
+| 范围 | 是否有保证 |
+| --- | --- |
+| 同一 `worker` 连续 `postMessage` | 有，按调用顺序到达（同一端口 `FIFO`） |
+| 不同 `worker` 之间 | 无，取决于各自线程执行完成的先后 |
+| 主线程 `message` 回调 | 串行执行，一次一条；回调内做耗时同步计算会阻塞其他 `worker` 的消息处理 |
+
+**主线程区分消息来源**：每个 `Worker` 实例是独立的 `EventTarget`，`workerA.onmessage` 与 `workerB.onmessage` 互不干扰，不存在"一个 `onmessage` 收所有"的限制。若复用一个回调，可用 `event.target` 比对实例，或在 `new Worker(url, { name })` 命名后用 `worker.name` 区分。
+
 ### Web Worker 使用场景
 
-- 定时器场景，`setInterval`、`requestAnimationFrame`，需要在用户切换 `tab` 栏的时候仍然执行 `requestAnimationFrame` 或 `setInterval`
+- 定时器场景：切换 `tab` 后主线程的 `setInterval` 会被浏览器限流，放进 `Worker` 里可以按自己的节奏继续执行（`Worker` 全局作用域没有 `requestAnimationFrame`，只能用 `setInterval` / `setTimeout`）
 
 ### 示例
 
@@ -302,18 +275,23 @@ function doSomeHeavyWork (data) {
   // 执行耗时的计算或任务
   return data * 2
 }
+```
 
-// ESModule模式
-import doSomeHeavyWork from './utils.js' // 导入外部js
+*`ESModule` 模式的 `worker`（`new Worker(url, { type: 'module' })`）*
+
+```js
 // utils.js
-// export default doSomeHeavyWork = (a) => a * 2
+export default (a) => a * 2
+```
 
-self.addEventListener('message', e => { 
+```js
+// worker.js
+import doSomeHeavyWork from './utils.js' // 导入外部 js
+
+self.addEventListener('message', (e) => {
   const result = doSomeHeavyWork(e.data)
-  postMessage(e.data)
+  self.postMessage(result) // 把计算结果发回主线程
 })
-
-export default self // 把顶级对象self暴露出去
 ```
 
 *主线程代码*
@@ -448,3 +426,41 @@ if (window.parent.frames[0] != window.self) {
 ::: tip 备注
 `window.self` 几乎总是用于上面示例那样的比较，用来判断当前 `window` 是不是父 `frameset` 中的第一个 `frame`。
 :::
+
+### `self` 在不同环境中的指向
+
+`self` 是 **Web 规范（HTML）** 定义的全局属性，始终指向当前上下文的全局对象；它不是 `ECMAScript` 语言内置的，因此并非所有环境都有。
+
+| 环境 | 全局对象 | `self` | `globalThis` |
+| --- | --- | --- | --- |
+| 浏览器主线程 | `Window` | ✅ `self === window` | ✅ `globalThis === window` |
+| 浏览器 Worker | `DedicatedWorkerGlobalScope` | ✅ 指向该 `scope` | ✅ `globalThis === self`，都是该 `scope` |
+| Node.js | `global` | ❌ 未定义，访问抛 `ReferenceError` | ✅ `globalThis === global` |
+
+主线程里三者全等：`self === window === globalThis`；`Worker` 中不存在 `window`，但 `self === globalThis`；`Node.js` 中 `globalThis === global` 且没有 `self`。所以 `self` 是页面与 `Worker` 之间通用的全局对象引用，`globalThis` 才是所有环境通用的那个。
+
+### Worker 中为什么常见 `self.xxx`
+
+`Worker` 全局对象上的属性会自动成为该作用域的全局变量，所以带不带 `self.` 完全等价：
+
+| 带 `self.` 的写法 | 等价写法 |
+| --- | --- |
+| `self.postMessage(x)` | `postMessage(x)` |
+| `self.importScripts('foo.js')` | `importScripts('foo.js')` |
+| `self.addEventListener('message', fn)` | `addEventListener('message', fn)` |
+| `self.onmessage = fn` | `onmessage = fn` |
+
+建议显式写 `self.` 的场景：
+
+- 作用域内存在同名局部变量或参数（如 `function run(postMessage)`），裸写会指向局部变量
+- `ESModule` 模式的 `Worker`：模块顶层 `this` 是 `undefined`，不能写 `this.onmessage`，而 `self` 依然有效
+- 希望同一段代码在主线程与 `Worker` 间复用（`window` 在 `Worker` 中不存在，`self` 两边都成立）
+
+### `self`、`this`、`globalThis` 对比
+
+| 写法 | classic Worker 顶层 | module Worker 顶层 | 页面主线程 |
+| --- | --- | --- | --- |
+| `self` | 全局对象 | 全局对象 | `window` |
+| `this` | 全局对象 | `undefined` | `window` |
+| `globalThis` | 全局对象 | 全局对象 | `window` |
+| `window` | 不存在 | 不存在 | `window` |

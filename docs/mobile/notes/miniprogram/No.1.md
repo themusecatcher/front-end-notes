@@ -12,7 +12,7 @@
 
 ## [微信小程序自定义Tabbar](https://taro-docs.jd.com/docs/custom-tabbar)
 
-- 在 `src/app.config.ts` 中的 tabBar 项指定 `custom: true` 字段，同时其余 `tabBar` 相关配置也补充完整。
+- 在 `src/app.config.ts` 中的 `tabBar` 项指定 `custom: true` 字段，同时其余 `tabBar` 相关配置也补充完整。
 
 ```ts
 export default defineAppConfig({
@@ -418,7 +418,7 @@ function scanCode () {
 }
 </script>
 <template>
-  <button @tap="onScan">扫码</nut-button>
+  <button @tap="onScan">扫码</button>
 </template>
 ```
 
@@ -443,7 +443,7 @@ useLoad((options) => {
 })
 // 页面卸载时触发的钩子，当页面被关闭或切换到其他页面时触发
 // 适合用来执行清理操作，比如取消网络请求、移除定时器、保存页面状态等，以避免资源泄露
-onUnload(() => {
+useUnload(() => {
   console.log('unload')
   // 清理操作
 })

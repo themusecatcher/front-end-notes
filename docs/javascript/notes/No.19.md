@@ -107,11 +107,11 @@ fetchUserAndOrders()
 
   ```js
   // 低效：串行执行，总共需要2秒
-  const user = await getUser()
-  const orders = await getOrders()
+  const user = await getUser(userId)
+  const orders = await getOrders(userId)
 
-  // 高效：并行执行，总共只需要1秒
-  const [user, orders] = await Promise.all([getUser(), getOrders()])
+  // 高效：并行执行，总共只需要1秒（变量不能与上面重名）
+  const [userParallel, ordersParallel] = await Promise.all([getUser(userId), getOrders(userId)])
   ```
 
 2. **忘记 `await`**：在需要等待结果的地方忘记写 `await`，会导致得到的是一个 `Promise` 对象而不是实际值，这是常见的错误来源。
@@ -133,7 +133,30 @@ fetchUserAndOrders()
 
 ## [Object.create()](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/Object/create)
 
-`Object.create()` 静态方法以一个现有对象作为原型，创建一个新对象。
+`Object.create()` 用来**以一个已有对象为原型，创建一个新对象**。
+
+可以这样理解：先造一个**空壳对象**，再把它内部那根「找不到属性时去哪儿找」的指针（`[[Prototype]]`）指向模板。空壳自己没有任何属性，读不到时会自动顺着指针去模板上找。
+
+```js
+const animal = {
+  type: "animal",
+  say() {
+    return `I am a ${this.type}`
+  },
+}
+
+const cat = Object.create(animal) // 空壳，原型指向 animal
+cat.type = "cat" // 这个属性加在 cat 自己身上
+
+console.log(cat.say()) // "I am a cat" —— say 是从 animal 借来的
+console.log(Object.keys(cat)) // ["type"] —— 自身属性只有 type
+console.log(Object.getPrototypeOf(cat) === animal) // true
+```
+
+两点要留意：
+
+- 这是**借用**，不是拷贝。改 `animal` 上的方法，所有以它为原型的对象会一起变。
+- `for...in` 能遍历到继承来的 `say`，但 `Object.keys()` 只返回自身可枚举属性，所以只有 `["type"]`。
 
 ### 语法
 
@@ -144,32 +167,98 @@ Object.create(proto, propertiesObject)
 
 ### 参数
 
-- `proto`<br/>
-  新创建对象的原型对象。
-- `propertiesObject` <Tag :bordered="false" color="cyan">可选</Tag><br/>
-  如果该参数被指定且不为 `undefined`，则该传入对象可枚举的自有属性将为新创建的对象添加具有对应属性名称的属性描述符。这些属性对应于 `Object.defineProperties()` 的第二个参数。
+| 参数 | 类型 | 说明 |
+|--|--|--|
+| `proto` | `object \| null` | 新对象的原型，**只能**是对象或 `null` |
+| `propertiesObject` <Tag :bordered="false" color="cyan">可选</Tag> | `object` | 属性描述符集合，创建时就给新对象定义好自身属性，等价于 `Object.defineProperties()` 的第二个参数 |
 
 ### 返回值
 
 <br/>
 
-根据指定的原型对象和属性创建的新对象。
+一个新对象：`[[Prototype]]` 指向 `proto`，自身属性由 `propertiesObject` 定义（不传则没有任何自身属性）。
 
 ### 异常
 
-> TypeError
-
-如果 `proto` 既不是 `null`，也不是 `Object`，则抛出此错误。
-
-### 示例
-
-<br/>
-
-用 `Object.create()` 实现类式继承<br/>
-下面的例子演示了如何使用 `Object.create()` 来实现类式继承。这是一个所有版本 `JavaScript` 都支持的单继承。
+`proto` 只能是对象或 `null`，传其它类型（数字、字符串、`undefined` 等）都会抛 `TypeError`：
 
 ```js
-// Shape——父类
+Object.create(null) // ✅ 合法：得到一个没有原型链的对象
+Object.create({}) // ✅ 合法
+
+Object.create(1) // TypeError: Object prototype may only be an Object or null
+Object.create("abc") // TypeError
+```
+
+### 三个最常用的场景
+
+#### 1. 以模板对象为原型：共享，而不是复制
+
+```js
+const base = { greet: () => "hi" }
+
+const a = Object.create(base)
+const b = Object.create(base)
+
+console.log(a.greet()) // "hi"
+console.log(Object.getPrototypeOf(a) === Object.getPrototypeOf(b)) // true，同一个模板
+
+base.greet = () => "hello" // 只改一次模板
+console.log(b.greet()) // "hello"，b 自己没动也跟着变
+```
+
+方法只存在模板上一份，所有实例共享，这是省内存的有意设计。
+
+#### 2. `Object.create(null)`：纯净字典
+
+普通对象会从 `Object.prototype` 继承一批属性，拿来当哈希表时容易误判：
+
+```js
+const normal = {}
+console.log("toString" in normal) // true —— 一行都没写
+console.log("constructor" in normal) // true
+
+const dict = Object.create(null) // 没有任何原型
+console.log("toString" in dict) // false ✅
+console.log(dict.hasOwnProperty) // undefined —— 连这个方法都没有
+```
+
+代价是 `toString`、`hasOwnProperty` 这些一概没有：判断自身属性要用 `Object.hasOwn(dict, key)`；想打印它只能用 `JSON.stringify(dict)`，`String(dict)` 或模板字符串会直接抛 `TypeError`。
+
+#### 3. `propertiesObject`：创建时预设属性行为
+
+第二个参数不是「初始值」，而是**属性描述符**——用来控制属性能不能改、能不能枚举、能不能删。最常用的是把某些属性藏起来：
+
+```js
+const base = { color: "red" }
+
+const box = Object.create(base, {
+  size: { value: 10, enumerable: true }, // 自身属性，可枚举
+  secret: { value: "hidden", enumerable: false }, // 自身属性，不可枚举
+})
+
+console.log(box.color) // "red" —— 来自原型
+console.log(box.secret) // "hidden" —— 自身属性，照样能读
+console.log(Object.keys(box)) // ["size"] —— 遍历不到 secret，也遍历不到原型上的 color
+```
+
+描述符支持的字段：
+
+| 字段 | 在 `Object.create` 中的默认值 | 作用 |
+|--|--|--|
+| `value` | `undefined` | 属性值 |
+| `writable` | `false` | 能否被重新赋值 |
+| `enumerable` | `false` | 能否被 `for...in` / `Object.keys` 枚举 |
+| `configurable` | `false` | 能否被删除或重新定义 |
+
+> 这里所有开关默认都是「关」，与对象字面量 `{ a: 1 }`（三个开关全开）**恰好相反**，是最容易踩的坑：上面 `box.size` 是不可写、不可删除的，`box.size = 20` 在非严格模式下静默失败。
+
+### 类式继承（`class` 出现前的经典写法）
+
+在 `ES6` 的 `class` 之前，搭原型链的标准手段就是 `Object.create()`：把子类的 `prototype` 换成一个「以父类 `prototype` 为原型的新对象」。下面的例子演示如何用它实现单继承：
+
+```js
+// Shape —— 父类
 function Shape() {
   this.x = 0
   this.y = 0
@@ -182,16 +271,15 @@ Shape.prototype.move = function (x, y) {
   console.info("Shape moved.")
 }
 
-// Rectangle——子类
+// Rectangle —— 子类
 function Rectangle() {
-  Shape.call(this) // 调用父类构造函数。
+  Shape.call(this) // 借用父类构造函数，拿到父类的实例属性
 }
 
-// 子类继承父类
+// 关键一步：让 Rectangle.prototype 的原型指向 Shape.prototype
 Rectangle.prototype = Object.create(Shape.prototype, {
-  // 如果不将 Rectangle.prototype.constructor 设置为 Rectangle，
-  // 它将采用 Shape（父类）的 prototype.constructor。
-  // 为避免这种情况，我们将 prototype.constructor 设置为 Rectangle（子类）。
+  // 直接赋值会把 constructor 也一起换掉（变成继承自 Shape.prototype.constructor），
+  // 所以顺手补一个指回 Rectangle 的 constructor
   constructor: {
     value: Rectangle,
     enumerable: false,
@@ -204,579 +292,220 @@ const rect = new Rectangle()
 
 console.log("rect 是 Rectangle 类的实例吗？", rect instanceof Rectangle) // true
 console.log("rect 是 Shape 类的实例吗？", rect instanceof Shape) // true
-rect.move(1, 1) // 打印 'Shape moved.'
+rect.move(1, 1) // 打印 "Shape moved."
 ```
 
-> 需要注意的是，使用 `create()` 也有一些要注意的地方，比如重新添加 `constructor` 属性以确保正确的语义。虽然 `Object.create()` 被认为比使用 `Object.setPrototypeOf()` 修改原型更具有性能优势，但如果没有创建实例并且属性访问还没有被优化，它们之间的差异实际上是可以忽略不计的。在现代代码中，无论如何都应该优先使用类语法。
+这段代码有三个已知的坑：
 
-## 前端性能优化之 `Promise.all` & `Promise.race` & `Promise.allSettled`
+- **`constructor` 会丢**：执行 `Rectangle.prototype = Object.create(Shape.prototype)` 后，`rect.constructor` 指向 `Shape`，必须像上面那样手动补回，否则依赖 `constructor` 做类型判断的代码会出错。
+- **别用 `Object.setPrototypeOf()` 代替**：`Object.create` 是「创建时就把原型定好」，`setPrototypeOf` 是「事后改已有对象的原型」，后者会让引擎已做好的内联缓存失效、拖慢属性访问，只在确实需要动态改原型时才用。
+- **现代代码优先用 `class`**：`class Rectangle extends Shape {}` 一行就能完成上面的全部工作，还不必操心 `constructor` 丢失。
 
-`Promise.all` 和 `Promise.race` 是优化异步操作性能的重要工具。它们允许开发者以不同的方式处理多个异步操作，从而提高性能和用户体验。
+### 小结：几种创建对象的方式
 
-### 1. `Promise.all` - 并行请求优化
+| 方式 | 新对象的原型 | 典型用途 |
+|--|--|--|
+| `{}` / `new Object()` | `Object.prototype` | 普通对象 |
+| `new Foo()` | `Foo.prototype` | 需要构造函数初始化实例状态 |
+| `Object.create(proto)` | 指定的 `proto` | 显式搭原型链、共享方法 |
+| `Object.create(null)` | 无 | 纯数据字典、缓存表 |
+| `class Foo` + `new` | `Foo.prototype` | 现代继承写法 |
 
-> 场景：同时加载多个独立数据
+## Promise 并发组合：`all` / `allSettled` / `race` / `any`
+
+`Promise` 只负责表示「一个异步结果」，真正做并发调度靠的是四个静态方法。它们的差别可以收敛成两个问题：**要等几个**、**失败时怎么办**。
+
+| 方法 | 成功条件 | 返回形态 | 失败行为 | 结果顺序 | 兼容性 |
+|--|--|--|--|--|--|
+| `Promise.all` | 全部成功 | `T[]` | 任一 `reject` 立即 `reject`，其余**不会停止** | 与入参一致 | `ES2015` |
+| `Promise.allSettled` | 全部结束 | `{ status, value \| reason }[]` | **永不 reject** | 与入参一致 | `ES2020` |
+| `Promise.race` | 任一 `settled` | 首个 `settled` 的值或错误 | 首个是 `rejected` 则整体 `reject` | 无保证 | `ES2015` |
+| `Promise.any` | 任一 `fulfilled` | 首个成功的值 | 全部失败抛 `AggregateError` | 无保证 | `ES2021` |
+
+一句话记忆：
+
+- `all` 求「齐」：缺一个就散伙
+- `allSettled` 求「全」：好坏都收，从不翻脸
+- `race` 求「快」：第一个出结果的说了算，不分好坏
+- `any` 求「成」：第一个成功的说了算，全败才失败
+
+> 四个方法都**不会取消**已发出的任务。`all` / `race` 的「提前结束」只是不再等待，底层请求仍在跑。
+
+### 最小示例
+
+下面统一用这两个辅助函数模拟异步结果：
 
 ```js
-// 传统串行方式（性能较差）
-async function loadUserDataSequential(userId) {
-  const start = Date.now();
-  
-  const userInfo = await fetchUserInfo(userId); // 假设耗时 200ms
-  const userOrders = await fetchUserOrders(userId); // 假设耗时 300ms  
-  const userPreferences = await fetchUserPreferences(userId); // 假设耗时 150ms
-  
-  console.log(`串行加载耗时: ${Date.now() - start}ms`); // 约 650ms
-  return { userInfo, userOrders, userPreferences };
-}
-
-// 使用 Promise.all 并行方式
-async function loadUserDataParallel(userId) {
-  const start = Date.now();
-  
-  const [userInfo, userOrders, userPreferences] = await Promise.all([
-    fetchUserInfo(userId),
-    fetchUserOrders(userId), 
-    fetchUserPreferences(userId)
-  ]);
-  
-  console.log(`并行加载耗时: ${Date.now() - start}ms`); // 约 300ms
-  return { userInfo, userOrders, userPreferences };
-}
+const delay = (ms, value) => new Promise((resolve) => setTimeout(() => resolve(value), ms))
+const fail = (ms, msg) => new Promise((_, reject) => setTimeout(() => reject(new Error(msg)), ms))
 ```
 
-> 场景：批量图片预加载
+#### `Promise.all`：全部成功才返回
 
 ```js
-function preloadImages(imageUrls) {
-  const start = Date.now();
-  
-  const imagePromises = imageUrls.map(url => {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = reject;
-      img.src = url;
-    });
-  });
-  
-  return Promise.all(imagePromises)
-    .then(images => {
-      console.log(`预加载 ${images.length} 张图片耗时: ${Date.now() - start}ms`);
-      return images;
-    });
-}
+const results = await Promise.all([delay(200, "user"), delay(300, "orders")])
+// 约 300ms 后得到 ["user", "orders"]，顺序与入参一致，与谁先完成无关
 
-// 使用示例
-const imageUrls = [
-  'image1.jpg',
-  'image2.jpg', 
-  'image3.jpg'
-];
-
-preloadImages(imageUrls).then(images => {
-  // 所有图片加载完成，可以立即显示
-  displayImages(images);
-});
+await Promise.all([delay(100, "ok"), fail(100, "boom")])
+// 抛 Error: boom，另一个已成功的结果被丢弃
 ```
 
-### 2. `Promise.race` - 超时控制和竞速优化
+#### `Promise.allSettled`：全部结束才返回
 
-> 场景：请求超时控制
+```js
+const results = await Promise.allSettled([delay(100, "ok"), fail(100, "boom")])
+// [
+//   { status: "fulfilled", value: "ok" },
+//   { status: "rejected", reason: Error: boom }
+// ]
+```
+
+#### `Promise.race`：第一个 settled 就返回
+
+```js
+const first = await Promise.race([delay(300, "慢"), delay(100, "快")])
+// "快"
+
+await Promise.race([fail(100, "先失败"), delay(300, "后成功")])
+// 抛 Error: 先失败 —— race 不挑好坏
+```
+
+#### `Promise.any`：第一个 fulfilled 就返回
+
+```js
+const first = await Promise.any([fail(100, "A 挂了"), delay(200, "B 成功")])
+// "B 成功" —— 忽略失败，等第一个成功的
+
+await Promise.any([fail(100, "A"), fail(100, "B")])
+// 抛 AggregateError，具体错误在 err.errors 里
+```
+
+#### 空数组的行为（易忽略）
+
+| 调用 | 结果 |
+|--|--|
+| `Promise.all([])` | 立即 resolve 为 `[]` |
+| `Promise.allSettled([])` | 立即 resolve 为 `[]` |
+| `Promise.race([])` | **永远 pending**，后续 `await` 永久挂起 |
+| `Promise.any([])` | 立即 reject `AggregateError` |
+
+### 怎么选
+
+| 需求 | 选 |
+|--|--|
+| 多个接口数据都要，缺一不可 | `Promise.all` |
+| 批量上报 / 清理，个别失败不影响整体 | `Promise.allSettled` |
+| 超时控制、多源竞速取最快 | `Promise.race` |
+| 多镜像 / 多 CDN，只要有一个成功就行 | `Promise.any` |
+| 一次别发太多，要控制并发数 | 分批 `Promise.all`（见下文） |
+
+### 经典场景
+
+#### 1. 并行取数：串行改并行
+
+```js
+// ❌ 串行：200 + 300 + 150 ≈ 650ms
+const user = await fetchUser(id)
+const orders = await fetchOrders(id)
+const prefs = await fetchPrefs(id)
+
+// ✅ 并行：≈ 300ms，取三者中最慢的一个
+const [user, orders, prefs] = await Promise.all([fetchUser(id), fetchOrders(id), fetchPrefs(id)])
+```
+
+前提是三者**互不依赖**。若要用 `user` 的结果才能查 `orders`，就必须串行——这是最常见的「为了并行而改错」的场景。
+
+#### 2. 超时控制：`race` 只能「不等」，要真取消得靠 `AbortController`
 
 ```js
 function fetchWithTimeout(url, timeout = 5000) {
-  const fetchPromise = fetch(url);
-  const timeoutPromise = new Promise((_, reject) => {
-    setTimeout(() => reject(new Error('请求超时')), timeout);
-  });
-  
-  return Promise.race([fetchPromise, timeoutPromise]);
-}
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeout)
 
-// 使用示例
-async function loadCriticalData() {
-  try {
-    const response = await fetchWithTimeout('/api/critical-data', 3000);
-    const data = await response.json();
-    return data;
-  } catch (error) {
-    if (error.message === '请求超时') {
-      // 降级处理
-      return getCachedData();
-    }
-    throw error;
-  }
+  return fetch(url, { signal: controller.signal }).finally(() => clearTimeout(timer))
 }
 ```
 
-> 场景：多数据源竞速
+对比只用 `race` 的写法：
 
 ```js
-// 从多个CDN源加载资源，使用最快的响应
-function loadFromFastestCDN(resourcePath) {
-  const cdnSources = [
-    `https://cdn1.example.com/${resourcePath}`,
-    `https://cdn2.example.com/${resourcePath}`,
-    `https://cdn3.example.com/${resourcePath}`
-  ];
-  
-  const fetchPromises = cdnSources.map(source => 
-    fetch(source)
-      .then(response => {
-        if (!response.ok) throw new Error('CDN源失败');
-        return { source, response };
-      })
-  );
-  
-  return Promise.race(fetchPromises)
-    .then(({ source, response }) => {
-      console.log(`最快CDN源: ${source}`);
-      return response.json();
+// ⚠️ 到点就往下走，但原请求仍在后台跑，连接不释放
+await Promise.race([fetch(url), delay(5000).then(() => { throw new Error("超时") })])
+```
+
+如果坚持用 `race`，务必在超时分支里调用 `controller.abort()`，否则只是「不再等」，而不是「已取消」。
+
+#### 3. 批量容错：`allSettled` 的正确姿势
+
+```js
+const results = await Promise.allSettled(ids.map((id) => report(id)))
+
+const okCount = results.filter((r) => r.status === "fulfilled").length
+const errors = results.filter((r) => r.status === "rejected").map((r) => r.reason)
+```
+
+常见反例：先给每个 `promise` 挂 `.catch()` 再交给 `allSettled`：
+
+```js
+// ❌ catch 已把失败转成 fulfilled，allSettled 拿到的 status 永远是 "fulfilled"
+const results = await Promise.allSettled(tasks.map((task) => task().catch((e) => ({ error: e }))))
+// results.some((r) => r.status === "rejected") 恒为 false
+```
+
+想要容错信息，就**直接传原始 promise**；想自定义失败后的返回值，才用 `catch` 转换——两者别混用，否则 `allSettled` 等于白用。
+
+#### 4. 多源竞速：`Promise.any` 抢快
+
+```js
+const cdns = ["https://cdn1.example.com", "https://cdn2.example.com", "https://cdn3.example.com"]
+
+const res = await Promise.any(
+  cdns.map((cdn) =>
+    fetch(`${cdn}${path}`).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      return r
     })
-    .catch(error => {
-      // 如果最快的失败了，尝试其他源
-      return Promise.any(fetchPromises).then(({ response }) => response.json());
-    });
-}
+  )
+)
 ```
 
-### 3. `Promise.allSettled` - 容错处理优化
+`any` 会忽略失败的源，只要有一个成功就返回；全部失败才抛 `AggregateError`。相对地，`race` 是「第一个有结果就定案」，第一个失败的源会直接把整体拖垮，抢快场景用错就会经常失败。
 
-> 场景：智能数据分析收集
-
-```js
-class AnalyticsCollector {
-  constructor() {
-    this.analyticsEndpoints = [
-      '/api/analytics/main',
-      '/api/analytics/backup',
-      '/api/analytics/third-party'
-    ];
-  }
-  
-  async sendAnalyticsBatch(events) {
-    const batchStartTime = performance.now();
-    
-    const sendPromises = this.analyticsEndpoints.map(endpoint =>
-      this.sendToEndpoint(endpoint, events)
-        .catch(error => ({
-          endpoint,
-          status: 'failed',
-          error: error.message
-        }))
-    );
-    
-    // 使用 allSettled 确保所有请求都完成，无论成功失败
-    const results = await Promise.allSettled(sendPromises);
-    
-    const successfulSends = results.filter(r => 
-      r.status === 'fulfilled' && r.value.status === 'success'
-    ).length;
-    
-    const batchTime = performance.now() - batchStartTime;
-    console.log(`分析数据发送完成: ${successfulSends}/${this.analyticsEndpoints.length} 成功, 耗时: ${batchTime}ms`);
-    
-    return this.processResults(results);
-  }
-  
-  async sendToEndpoint(endpoint, events) {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(events),
-      // 短超时，不阻塞用户
-      signal: AbortSignal.timeout(2000)
-    });
-    
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-    
-    return { endpoint, status: 'success' };
-  }
-  
-  processResults(results) {
-    return results.map(result => {
-      if (result.status === 'fulfilled') {
-        return result.value;
-      } else {
-        return {
-          endpoint: 'unknown',
-          status: 'failed',
-          error: result.reason.message
-        };
-      }
-    });
-  }
-}
-```
-
-> 场景：多源数据聚合与降级
+#### 5. 有限并发：分批 `all`
 
 ```js
-class DataAggregator {
-  async aggregateUserData(userId) {
-    const dataSources = [
-      this.fetchFromPrimaryAPI(userId),
-      this.fetchFromSecondaryAPI(userId),
-      this.fetchFromCache(userId),
-      this.fetchFromLocalStorage(userId)
-    ];
-    
-    const results = await Promise.allSettled(dataSources);
-    
-    return this.mergeDataResults(results, userId);
-  }
-  
-  mergeDataResults(results, userId) {
-    let mergedData = {};
-    const sourceStats = {};
-    
-    results.forEach((result, index) => {
-      const sourceName = ['primary', 'secondary', 'cache', 'local'][index];
-      
-      if (result.status === 'fulfilled') {
-        mergedData = { ...mergedData, ...result.value };
-        sourceStats[sourceName] = 'success';
-      } else {
-        console.warn(`数据源 ${sourceName} 失败:`, result.reason);
-        sourceStats[sourceName] = 'failed';
-      }
-    });
-    
-    // 如果所有远程源都失败，使用本地数据并标记为过时
-    if (sourceStats.primary === 'failed' && sourceStats.secondary === 'failed') {
-      mergedData.isStale = true;
-      this.scheduleBackgroundSync(userId);
-    }
-    
-    return {
-      data: mergedData,
-      sources: sourceStats,
-      timestamp: Date.now()
-    };
-  }
-  
-  scheduleBackgroundSync(userId) {
-    // 在空闲时重试同步
-    if ('requestIdleCallback' in window) {
-      requestIdleCallback(() => {
-        this.backgroundSync(userId);
-      });
-    } else {
-      setTimeout(() => this.backgroundSync(userId), 5000);
-    }
-  }
-}
-```
-
-### 4. 高级优化模式
-
-> 模式：分批次并行处理
-
-```js
-// 处理大量数据时，分批并行执行避免内存溢出
-async function processInBatches(items, processor, batchSize = 5) {
-  const results = [];
-  
+async function runInBatches(items, worker, batchSize = 5) {
+  const results = []
   for (let i = 0; i < items.length; i += batchSize) {
-    const batch = items.slice(i, i + batchSize);
-    const batchPromises = batch.map(item => processor(item));
-    
-    const batchResults = await Promise.all(batchPromises);
-    results.push(...batchResults);
-    
-    // 给浏览器喘息的机会
-    await new Promise(resolve => setTimeout(resolve, 0));
+    const batch = items.slice(i, i + batchSize)
+    results.push(...(await Promise.all(batch.map(worker))))
   }
-  
-  return results;
-}
-
-// 使用示例
-const largeDataset = [...Array(1000).keys()];
-processInBatches(largeDataset, processItem, 10)
-  .then(results => console.log(`处理完成，共 ${results.length} 条结果`));
-```
-
-> 模式：优先加载+后台预加载
-
-```js
-class PriorityLoader {
-  constructor() {
-    this.criticalQueue = [];
-    this.normalQueue = [];
-  }
-  
-  // 高优先级任务立即执行
-  addCritical(task) {
-    this.criticalQueue.push(task);
-    this.processQueues();
-  }
-  
-  // 普通优先级任务在空闲时执行
-  addNormal(task) {
-    this.normalQueue.push(task);
-    this.processQueues();
-  }
-  
-  async processQueues() {
-    // 优先处理关键任务
-    if (this.criticalQueue.length > 0) {
-      const criticalTasks = this.criticalQueue.splice(0, 3); // 每次处理3个
-      await Promise.all(criticalTasks.map(task => task()));
-    }
-    
-    // 空闲时处理普通任务
-    if (this.criticalQueue.length === 0 && this.normalQueue.length > 0) {
-      const normalTasks = this.normalQueue.splice(0, 2);
-      // 使用 requestIdleCallback 在浏览器空闲时执行
-      if ('requestIdleCallback' in window) {
-        requestIdleCallback(() => {
-          Promise.all(normalTasks.map(task => task()));
-        });
-      } else {
-        Promise.all(normalTasks.map(task => task()));
-      }
-    }
-  }
+  return results
 }
 ```
 
-### 5. 实际项目中的综合应用
+`Promise.all` **不限制并发数**，`items.map(worker)` 会同时发出全部请求。分批后批与批之间串行，总耗时约等于「批次数 × 最慢的那批」。
 
-> 场景：页面初始化优化
+### 常见坑
 
-```js
-class PageInitializer {
-  async initialize() {
-    const startTime = Date.now();
-    
-    // 第一优先级：关键渲染路径资源
-    const criticalResources = await Promise.all([
-      this.loadCriticalCSS(),
-      this.loadAboveFoldImages(),
-      this.loadUserEssentialData()
-    ]);
-    
-    // 第二优先级：非关键但重要的资源（使用竞速）
-    const secondaryData = await Promise.race([
-      this.loadSecondaryData(),
-      new Promise(resolve => setTimeout(() => resolve(null), 1000)) // 1秒超时
-    ]);
-    
-    // 第三优先级：后台预加载
-    this.preloadRemainingResources();
-    
-    console.log(`页面初始化完成，耗时: ${Date.now() - startTime}ms`);
-    return { criticalResources, secondaryData };
-  }
-  
-  async preloadRemainingResources() {
-    const preloadTasks = [
-      this.loadBelowFoldImages(),
-      this.loadAnalytics(),
-      this.loadThirdPartyWidgets()
-    ];
-    
-    // 使用 Promise.allSettled 避免单个失败影响其他预加载
-    Promise.allSettled(preloadTasks)
-      .then(results => {
-        const successful = results.filter(r => r.status === 'fulfilled').length;
-        console.log(`预加载完成: ${successful}/${preloadTasks.length}`);
-      });
-  }
-}
-```
+| 坑 | 现象 | 正确做法 |
+|--|--|--|
+| `all` 一败全败 | 某个 `reject` 后，其他请求仍在跑但结果被丢弃 | 需要保留部分结果 → 用 `allSettled` |
+| 未处理的 `rejection` | `all` 提前 `reject`，其余 `promise` 的失败可能无人接管 | 给每个 `promise` 挂 `catch`，或改用 `allSettled` |
+| `race` 超时不取消 | 请求继续占用连接与带宽 | 配合 `AbortController` |
+| `race` 用 `null` 兜底 | 无法区分「超时」和「数据本身就是 `null`」 | 用哨兵对象，或让超时分支 `throw` |
+| `allSettled` 前先 `catch` | 结果永远 `fulfilled`，容错信息丢失 | 直接传原始 `promise` |
+| `any` 全失败 | 只看到一句笼统的 `AggregateError` | 读 `err.errors` 逐个排查 |
+| `race([])` | 永远 `pending`，后续 `await` 永久挂起 | 空数组场景提前判空 |
+| 误以为按完成顺序返回 | `all` / `allSettled` 始终按**入参顺序**返回结果 | 需要按完成顺序处理，用 `for await` 或逐个 `race` |
 
-> 场景：智能搜索优化
+### 要点速记
 
-```js
-class SmartSearchOptimizer {
-  constructor() {
-    this.debounceTimer = null;
-    this.lastRequestId = 0;
-  }
-  
-  async search(query, options = {}) {
-    const {
-      timeout = 1000,
-      useCache = true,
-      parallelSources = true
-    } = options;
-    
-    const requestId = ++this.lastRequestId;
-    
-    // 防抖处理
-    clearTimeout(this.debounceTimer);
-    
-    return new Promise((resolve) => {
-      this.debounceTimer = setTimeout(async () => {
-        // 检查是否是当前最新请求
-        if (requestId !== this.lastRequestId) {
-          return;
-        }
-        
-        try {
-          const results = await this.executeSearch(query, {
-            timeout,
-            useCache,
-            parallelSources
-          });
-          resolve(results);
-        } catch (error) {
-          resolve(this.getFallbackResults(query));
-        }
-      }, 300);
-    });
-  }
-  
-  async executeSearch(query, options) {
-    const { timeout, useCache, parallelSources } = options;
-    
-    // 并行搜索多个数据源
-    const searchTasks = [];
-    
-    if (useCache) {
-      searchTasks.push(this.searchCache(query));
-    }
-    
-    searchTasks.push(
-      this.searchDatabase(query),
-      this.searchExternalAPI(query),
-      this.searchTrending(query)
-    );
-    
-    const timeoutPromise = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('搜索超时')), timeout)
-    );
-    
-    if (parallelSources) {
-      // 并行搜索策略
-      const results = await Promise.race([
-        Promise.allSettled(searchTasks),
-        timeoutPromise
-      ]);
-      
-      return this.mergeSearchResults(results, query);
-    } else {
-      // 顺序搜索策略（备选）
-      return this.sequentialSearch(searchTasks, timeoutPromise);
-    }
-  }
-  
-  mergeSearchResults(results, query) {
-    const merged = {
-      query,
-      results: [],
-      suggestions: [],
-      sources: {}
-    };
-    
-    results.forEach((result, index) => {
-      const sourceName = ['cache', 'database', 'external', 'trending'][index];
-      
-      if (result.status === 'fulfilled' && result.value) {
-        merged.results = [...merged.results, ...result.value.results || []];
-        merged.suggestions = [...merged.suggestions, ...result.value.suggestions || []];
-        merged.sources[sourceName] = 'success';
-      } else {
-        merged.sources[sourceName] = 'failed';
-      }
-    });
-    
-    // 去重和排序
-    merged.results = this.deduplicateResults(merged.results);
-    merged.suggestions = [...new Set(merged.suggestions)].slice(0, 5);
-    
-    return merged;
-  }
-  
-  deduplicateResults(results) {
-    const seen = new Set();
-    return results.filter(item => {
-      const key = item.id || JSON.stringify(item);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  }
-}
-```
+| 方法 | 一句话 | 失败时 |
+|--|--|--|
+| `Promise.all` | 全成功才成功 | 最快失败，其余结果丢弃 |
+| `Promise.allSettled` | 好坏都要，等全部结束 | 从不失败 |
+| `Promise.race` | 第一个出结果就定案，不分好坏 | 首个 `rejected` 则失败 |
+| `Promise.any` | 第一个成功就定案 | 全败抛 `AggregateError` |
 
-> 性能监控与错误恢复
-
-```js
-class PerformanceMonitor {
-  constructor() {
-    this.metrics = new Map();
-  }
-  
-  async trackOperation(operationName, operationPromise) {
-    const startTime = performance.now();
-    let success = false;
-    
-    try {
-      const result = await operationPromise;
-      success = true;
-      return result;
-    } finally {
-      const duration = performance.now() - startTime;
-      this.recordMetric(operationName, duration, success);
-    }
-  }
-  
-  async trackBatchOperations(operations) {
-    const operationPromises = operations.map(({ name, promise }) =>
-      this.trackOperation(name, promise)
-    );
-    
-    const results = await Promise.allSettled(operationPromises);
-    
-    const summary = {
-      total: results.length,
-      successful: results.filter(r => r.status === 'fulfilled').length,
-      failed: results.filter(r => r.status === 'rejected').length
-    };
-    
-    console.log(`批量操作完成:`, summary);
-    return { results, summary };
-  }
-  
-  recordMetric(name, duration, success) {
-    const key = `${name}_${success ? 'success' : 'failure'}`;
-    const existing = this.metrics.get(key) || { count: 0, totalDuration: 0 };
-    
-    existing.count++;
-    existing.totalDuration += duration;
-    this.metrics.set(key, existing);
-    
-    // 性能预警
-    if (duration > 1000) { // 1秒阈值
-      console.warn(`操作 ${name} 耗时过长: ${duration}ms`);
-    }
-  }
-  
-  getPerformanceReport() {
-    const report = {};
-    
-    for (const [key, metric] of this.metrics) {
-      const avgDuration = metric.totalDuration / metric.count;
-      report[key] = {
-        count: metric.count,
-        averageDuration: avgDuration,
-        totalDuration: metric.totalDuration
-      };
-    }
-    
-    return report;
-  }
-}
-```
-
-### 性能优化要点总结
-
-- `Promise.all`: 并行处理无依赖异步操作任务，最大化并发性能；大数据集时分批处理避免阻塞；关键资源优先加载，非关键资源延迟加载。
-- `Promise.race`: 实现超时控制、竞速选择和降级策略
-- `Promise.allSettled`: 提供完整的错误处理和结果分析，避免单个失败影响整体
+> 兼容性：`all` / `race` 是 `ES2015`；`allSettled` 是 `ES2020`（Chrome 76+ / Safari 13+）；`any` 是 `ES2021`（Chrome 85+ / Safari 14+）。目标环境更旧时需要 polyfill，或退回手写计数器实现。

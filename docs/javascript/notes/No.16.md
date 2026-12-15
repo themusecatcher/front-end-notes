@@ -37,8 +37,10 @@ for (const index in arr) {
 #### 3. **包含原型链属性**
 
 ```js
-Object.prototype.customProp = "来自原型链"
-const obj = { a: 1 }
+// 用原型链演示即可，不要直接修改 Object.prototype 污染全局
+const base = { customProp: "来自原型链" }
+const obj = Object.create(base)
+obj.a = 1
 
 for (const key in obj) {
   console.log(key) // 输出 "a", "customProp"
@@ -108,7 +110,7 @@ Object.prototype.b = 2
 
 // 只遍历自身属性
 for (const key in obj) {
-  if (obj.hasOwnProperty(key)) { // ✅ 过滤原型属性
+  if (Object.hasOwn(obj, key)) { // ✅ 过滤原型属性
     console.log(key) // 仅输出 "a"
   }
 }
@@ -313,7 +315,7 @@ prop in object
 ### 参数
 
 - `prop`：一个字符串类型或者 `symbol` 类型的属性名或者数组索引（非 `symbol` 类型将**会强制转为字符串**）。
-- `objectName`：检查它（或其原型链）是否包含具有指定名称的属性的对象。
+- `object`：检查它（或其原型链）是否包含具有指定名称的属性的对象。
 
 ### 返回值
 
@@ -391,7 +393,7 @@ trees[3] = undefined
 "toString" in {} // 返回 true
 ```
 
-#### 检查对象的自有属性
+#### 检查属性是否存在（`in` 会包含原型链上的属性）
 
 ```js
 const person = { name: "Alice", age: 25 }
@@ -421,17 +423,21 @@ const obj = { [uniqueKey]: "value" }
 console.log(uniqueKey in obj); // true
 ```
 
-#### 与 `hasOwnProperty` 的区别
+#### 与 `hasOwn` / `hasOwnProperty` 的区别
 
 <br/>
 
-`in` 会检查原型链上的属性，而 `hasOwnProperty` 仅检查对象自身属性：
+`in` 会检查原型链上的属性，而 `Object.hasOwn()` 仅检查对象自身属性：
 
 ```js
 const obj = {}
 console.log("toString" in obj) // true
-console.log(obj.hasOwnProperty("toString")) // false
+console.log(Object.hasOwn(obj, "toString")) // false
 ```
+
+`Object.hasOwn()` 是 `ES2022` 新增的方法（Chrome 93+ / Safari 15.4+ / Node 16.9+），旧环境可降级为 `Object.prototype.hasOwnProperty.call(obj, key)`。
+
+不建议直接写 `obj.hasOwnProperty(key)`：`Object.create(null)` 创建的对象没有该方法，调用会抛出 `TypeError`；对象自身存在 `hasOwnProperty` 键时，该方法还会被遮蔽。
 
 ### 应用场景
 
@@ -459,4 +465,4 @@ if ("apiUrl" in config) {
 - 适用场景：动态属性检查、避免访问未定义属性时的错误。
 - 替代方案：
   - 检查值是否存在：`Array.includes()`、`Set.has()`、`Map.has()`。
-  - 检查自身属性：`Object.hasOwnProperty()` 或 `Object.hasOwn()`。
+  - 检查自身属性：`Object.hasOwn(obj, key)`，或 `Object.prototype.hasOwnProperty.call(obj, key)`。

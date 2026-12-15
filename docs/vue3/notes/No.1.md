@@ -19,7 +19,7 @@
 两种解决方法：
 
 1. 添加：`// eslint-disable-next-line no-undef`
-2. 在 `.eslinttrc.js` 中添加：
+2. 在 `.eslintrc.js` 中添加：
 
   ```js
   globals: {

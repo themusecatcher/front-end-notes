@@ -9,6 +9,7 @@
 > 当其选项卡的内容变得可见或被隐藏时，会在 `document` 上触发 `visibilitychange` 事件。该事件不包括文档的更新的可见性状态，但是你可以从文档的 `visibilityState` 属性中获取该信息。该事件不可取消。
 
 ::: tip 注意：
+
 - 出于兼容性原因，请确保使用 `document.addEventListener` 而不是 `window.addEventListener` 来注册回调。`Safari < 14.0` 仅支持前者。
 :::
 
@@ -57,6 +58,10 @@ document.onvisibilitychange = () => {
   }
 }
 ```
+
+::: tip 注
+`sendBeacon` 用于页面卸载时“尽力发出去”的最后一笔数据：不阻塞卸载、拿不到响应、也无法重试，数据量约 `64KB` 上限。它与 `fetch` 的 `keepalive` 选项的取舍，见 [`axios` & `fetch`](/http/notes/No.4)。
+:::
 
 - 方法二：监听 `blur` 和 `focus` 事件
 
@@ -108,12 +113,26 @@ console.timeEnd('run time')
   parseFloat('123.56') // 123.56
   ```
 
+  ⚠️ 与 `Number()` 的区别：`Number()` 要求整个字符串必须是合法数字，否则返回 `NaN`；`parseFloat()` 从左往右逐个解析，遇到非法字符就停止并返回已解析的部分。
+
+  ```js
+  Number('12px') // NaN
+  parseFloat('12px') // 12
+  Number('') // 0
+  parseFloat('') // NaN
+  Number('0x10') // 16（支持进制前缀）
+  parseFloat('0x10') // 0（不识别进制前缀）
+  ```
+
+  需要严格校验是否为数字用 `Number()`，需要从带单位的字符串中提取数字用 `parseFloat()`。
+
 - `+`
 
   ```js
   +'123' // 123
   +'123.456' // 123.456
   +'123.56' // 123.56
+  ```
 
 - `*1`
 
@@ -131,7 +150,7 @@ console.timeEnd('run time')
   ~~'123.56' // 123
   ```
 
-## 浏览器窗口宽高和元素坐标，尺寸
+## 浏览器窗口宽高和元素坐标尺寸
 
 - [`el.getBoundingClientRect()`](https://developer.mozilla.org/zh-CN/docs/Web/API/Element/getBoundingClientRect) 获取DOM元素的大小及其各边缘相对于浏览器可视窗口的位置（不包括滚动条）：
   
@@ -144,20 +163,22 @@ console.timeEnd('run time')
   ```
 
   ```js
-  const el = document.getElementById('animate') // 获取DOM元素
-  // 或者 const el = this.$refs.animate
-  // 元素上边缘距浏览器窗口上边界的距离，可正，可负，可为0
-  console.log('distance:', el.getBoundingClientRect().top) // y 
-  // 元素下边缘距浏览器窗口上边界的距离，可正，可负，可为0
-  console.log('distance:', el.getBoundingClientRect().bottom) 
-  // 元素左边缘距浏览器窗口左边界的距离，可正，可负，可为0
-  console.log('distance:', el.getBoundingClientRect().left) // x 
-  // 元素右边缘距浏览器窗口左边界的距离，可正，可负，可为0
-  console.log('distance:', el.getBoundingClientRect().right) 
-  // 元素的宽度（包括内边距padding和边框border）
-  console.log('distance:', el.getBoundingClientRect().width) 
-  // 元素的高度（包括内边距padding和边框border）
-  console.log('distance:', el.getBoundingClientRect().height)
+  const el = document.getElementById('animate')
+  // 先缓存结果：每次调用都会强制浏览器重新布局，不要重复调用
+  const rect = el.getBoundingClientRect()
+
+  // 上边缘到视口顶部的距离，滚动时实时变化；元素在视口上方时为负
+  console.log('top:', rect.top) // 即 y
+  // 下边缘到视口顶部的距离（注意不是到视口底部）
+  console.log('bottom:', rect.bottom)
+  // 左边缘到视口左侧的距离
+  console.log('left:', rect.left) // 即 x
+  // 右边缘到视口左侧的距离（注意不是到视口右侧）
+  console.log('right:', rect.right)
+  // 宽度（含 padding 和 border，等于 right - left）
+  console.log('width:', rect.width)
+  // 高度（含 padding 和 border，等于 bottom - top）
+  console.log('height:', rect.height)
   ```
 
 - `innerWidth` 只读的 `Window` 属性，返回以像素为单位的窗口的内部宽度。如果**垂直滚动条存在，则这个属性将包括它的宽度**。
@@ -247,15 +268,15 @@ console.timeEnd('run time')
   // 如果元素被隐藏（例如：元素或者元素的祖先之一的元素的 style.display 被设置为 none），则返回 0。
   ```
 
-- `offsetLeft` 返回当前元素相对于 `offsetParent` 节点左边界的偏移像素值：
-  1. 包含元素向左偏移的像素值，元素的外边距 `margin`
-  2. 包含 `offsetParent` 元素的左侧内边距 `padding`、边框 `border` 及滚动条
-  3. `el.offsetParent` // 获取el被定位（设置position属性）的最近祖先元素
-  4. 若祖先元素中没有设置定位的元素，则祖先元素为`<body>`
-- `offsetTop` 返回当前元素相对于 `offsetParent` 节点顶部边界的偏移像素值：
-  1. 包含元素顶部偏移的像素值，元素的外边距 `margin`
-  2. 包含 `offsetParent` 元素的顶部内边距 `padding`、边框 `border` 及滚动条
-  3. `el.offsetParent` // 获取el最近的祖先元素
+- `offsetLeft` / `offsetTop`：元素**边框盒（border box）的外沿**相对 `offsetParent` **内边距盒（padding box，即 border 内侧）**的像素距离
+  1. 元素自身的 `margin-left` / `margin-top` 会计入（margin 把元素推离参考线）
+  2. `offsetParent` 的 `border` **不计入**；`padding` 不额外叠加（参考线本就贴着 padding 外沿）
+  3. 返回整数（小数四舍五入），只读；忽略 `transform`；元素 `display: none` 时返回 `0`
+- `offsetParent`：定位参考祖先
+  1. 最近的 `position !== 'static'` 祖先
+  2. 无定位祖先时兜底为 `<body>`——此时以 body 的**外边距盒**为基准，body 的 `margin`（默认 8px）、`border`、`padding` 全部计入，这就是常说的“offsetTop 莫名多 8px”
+  3. 元素自身为 `static` 时，最近的 `table` / `td` / `th` 也可作为 `offsetParent`
+  4. 以下情况返回 `null`：自身或祖先 `display: none`、自身 `position: fixed`（此时偏移量以视口为基准）
 - `clientX` 事件属性返回当事件被触发时鼠标指针相对于浏览器页面（即当前可视窗口）的水平坐标 **（相对于浏览器可视窗口）不计算水平滚动距离**
 - `clientY` 事件属性返回当事件被触发时鼠标指针向对于浏览器页面（即当前可视窗口）的垂直坐标 **（相对于浏览器可视窗口）不计算垂直滚动距离**
 - `pageX` 事件属性返回当事件被触发时鼠标指针相对于页面内容的水平坐标（包括滚动条）
@@ -264,7 +285,8 @@ console.timeEnd('run time')
   // 浏览器横向滚动距离：
   const scrollLeft = window.pageXOffset || window.scrollX || document.documentElement.scrollLeft ||  document.body.scrollLeft
   
-  e.pageX = e.clientX + window.pageXOffset //（浏览器横向滚动距离）
+  // pageX 是只读属性，这里只表达换算关系：pageX = clientX + 横向滚动距离
+  const pageX = e.clientX + scrollLeft
   ```
 
   ::: tip
@@ -277,7 +299,8 @@ console.timeEnd('run time')
   // 浏览器垂直滚动距离：
   const scrollTop = window.pageYOffset || window.scrollY || document.documentElement.scrollTop || document.body.scrollTop
   
-  e.pageY = e.clientY+ window.pageYOffset //（浏览器垂直滚动距离）
+  // pageY 是只读属性，这里只表达换算关系：pageY = clientY + 垂直滚动距离
+  const pageY = e.clientY + scrollTop
   ```
 
   ::: tip
@@ -318,13 +341,14 @@ export function useEventListener(target: any, event: string, callback: Function)
 ## 组合式函数：监听目标元素上边缘距离浏览器底部距离触发动画
 
 目标元素上边缘距离视口底部距离超过`80px`，触发浮动显示动画
+
 ### 参数
 
 - `target`: 要监听的目标元素引用
 - `offset`: 触发动画时的距离
 - `targetTop`: 以目标元素的上边缘 `true`或下边缘 `false` 来计算 `offset`
 
-### 创建 `useAnimation.ts` 函数：
+### 创建 `useAnimation.ts` 函数
 
 ```ts
 import { ref } from 'vue'
@@ -370,7 +394,7 @@ export function useAnimation (target: any, offset = 80, targetTop = true) {
 
 ```vue
 <script setup lang="ts">
-import { ref } from 'head'
+import { ref } from 'vue'
 import { useAnimation } from './useAnimation'
 
 const head = ref()
@@ -413,7 +437,7 @@ export function useResize () {
     return function () {
       if (valid) {
         valid = false // 将函数置为无效
-        Timeout(() => {
+        setTimeout(() => {
           fn()
           valid = true
         }, delay)
@@ -549,7 +573,7 @@ const { data, error } = useFetch('...')
   const keyReg = new RegExp(key, 'g')
   ```
 
-2. 使用 `eval` 动态执行代码
+1. 使用 `eval` 动态执行代码
 
   ```js
   const key = '你好'
@@ -563,7 +587,7 @@ const { data, error } = useFetch('...')
 
   ```js
   // 实际用例：在搜索结果中标识指定关键字
-  item.title = '<p>' + item.title.replace(reg, `<span class="blue">${key}</span>`) + '</p>'
+  item.title = '<p>' + item.title.replace(keyReg, `<span class="blue">${key}</span>`) + '</p>'
   ```
 
 ## 不使用滚动条，模拟滚动行为
@@ -575,13 +599,15 @@ const { data, error } = useFetch('...')
 [`Wheel Event` 参考文档](https://developer.mozilla.org/zh-CN/docs/Web/API/Element/wheel_event)
 
 `WheelEvent` 事件属性：
+
 - `WheelEvent.deltaX` <Tag :bordered="false" color="cyan">只读</Tag>：返回一个浮点数（double），表示**水平方向的滚动量**。
 - `WheelEvent.deltaY` <Tag :bordered="false" color="cyan">只读</Tag>：返回一个浮点数（double），表示**垂直方向的滚动量**。
-- `WheelEvent.deltaZ` <Tag :bordered="false" color="cyan">只读</Tag>：返回一个浮点数（double）表示** z 轴方向的滚动量**。
+- `WheelEvent.deltaZ` <Tag :bordered="false" color="cyan">只读</Tag>：返回一个浮点数（double）表示**z 轴方向的滚动量**。
 - `WheelEvent.deltaMode` <Tag :bordered="false" color="cyan">只读</Tag>：返回一个无符号长整型数（unsigned long），表示 **delta\* 值滚动量的单位**。
 
 ```html
-<div @wheel.prevent="showWheel ? onWheel($event) : e => false"></div>
+<!-- 仅在 showWheel 为 true 时处理滚轮事件 -->
+<div @wheel.prevent="showWheel && onWheel($event)"></div>
 ```
 
 ```js

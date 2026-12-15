@@ -29,7 +29,7 @@ div设置样式时，可正常使用 `:hover` 设置悬浮样式，但无法使�
 > **tabindex = 正值**
 
 - 表示元素是**可聚焦的**，并且可以通过键盘导航来访问到该元素；它的相对顺序按照 `tabindex` 的数值递增而滞后获焦。如果多个元素拥有相同的 `tabindex`，它们的相对顺序按照他们在当前 `DOM` 中的先后顺序决定。
-- 优先级大于 `tabindex=0`，在 `tabindex>=1` 时，数字越小，优先级越低。
+- 正整数的 `tabindex` 会**排在所有 `tabindex="0"` 的元素之前**，且在 `tabindex >= 1` 时，数字越小越先获焦（优先级越高）。
 
 `tabindex` 的聚焦顺序：
 
@@ -41,16 +41,26 @@ div设置样式时，可正常使用 `:hover` 设置悬浮样式，但无法使�
 除非我们在内容上也设置 `tabindex`。[查看这篇 fiddle 来理解 tabindex 的滚动影响](https://jsfiddle.net/jainakshay/0b2q4Lgv/)
 :::
 
-> 元素 element 分为 `focusable` 和 `非focusable`，使用 `tabindex` 可以改变元素相关的行为
+> 元素 `element` 分为 `focusable` 和 `非focusable`，使用 `tabindex` 可以改变元素相关的行为
 
-在HTML中有6个元素默认支持聚焦：
+以下元素由用户代理默认将 `tabindex` 值设为 `0`，即默认可聚焦，并且可以使用 `Tab` 键导航到：
 
-1. 带 `href` 属性的 `<a>` 标签
-2. 带 `href` 属性的 `<link>` 标签
-3. `<button></button>` 标签
-4. `<input />` 标签 (排除带有 `type="hidden"` 属性的)
-5. `<select></select>` 标签
-6. `<textarea></textarea>` 标签
+1. 带 `href` 属性的 `<a>`、`<area>` 标签
+2. `<button></button>` 标签
+3. `<input />` 标签（排除带有 `type="hidden"` 属性的）
+4. `<select></select>` 标签
+5. `<textarea></textarea>` 标签
+6. `<iframe>`、`<frame>` 标签
+7. `<object>` 标签
+8. `<details>` 元素的第一个 `<summary>` 标签
+9. `SVG` 的 `<a>` 元素
+10. 设置了 `contenteditable` 的编辑宿主元素
+
+::: tip 备注
+
+- `<link>` 标签**不会**被聚焦：它是元数据元素，不渲染、没有可聚焦区域，`focus()` 无效，也无法通过 `Tab` 导航到。
+- `tabindex` 的最大值为 `32767`。MDN 建议仅使用 `0` 和 `-1`，避免用正值打乱文档中元素的默认聚焦顺序。
+:::
 
 以上的元素默认都可以使用 `Tab` 键，以及 `JS` `focus()` 方法聚焦
 例如：
@@ -88,16 +98,17 @@ div {
 `HTML` 属性能够赋予元素含义和语境。
 
 下面的全局属性可用于任何 `HTML5` 元素。
+
 属性 | 描述
 -- | --
 `accesskey` | 设置访问元素的键盘快捷键。
 `class` | 规定元素的类名（classname）
 `contenteditable` <Tag :bordered="false" color="cyan">New</Tag> | 规定是否可编辑元素的内容。
-`contextmenu` <Tag :bordered="false" color="cyan">New</Tag> | 指定一个元素的上下文菜单。当用户右击该元素，出现上下文菜单
+`contextmenu` <Tag :bordered="false" color="cyan">已废弃</Tag> | 曾被提议用于指定元素的上下文菜单，已从 HTML 规范中移除，浏览器不再支持
 `data-*` <Tag :bordered="false" color="cyan">New</Tag> | 用于存储页面的自定义数据
 `dir` | 设置元素中内容的文本方向。
 `draggable` <Tag :bordered="false" color="cyan">New</Tag> | 指定某个元素是否可以拖动
-`dropzone` <Tag :bordered="false" color="cyan">New</Tag> | 指定是否将数据复制，移动，或链接，或删除
+`dropzone` <Tag :bordered="false" color="cyan">已废弃</Tag> | 曾被提议用于指定拖放数据的处理方式，已从 HTML 规范中移除，浏览器从未实现
 `hidden` <Tag :bordered="false" color="cyan">New</Tag> | `hidden` 属性规定对元素进行隐藏。
 `id` | 规定元素的唯一 `id`
 `lang` | 设置元素中内容的语言代码。
@@ -109,7 +120,7 @@ div {
 
 ## [HTMLElement.dataset](https://developer.mozilla.org/zh-CN/docs/Web/API/HTMLElement/dataset)
 
-`HTMLElement` 接口的只读属性 `dataset` 提供了对元素上自定义数据属性（`data-*`）读/写访问。它暴露了一个字符串映射（`DOMStringMap`），其中包含每个` data-*` 属性条目。
+`HTMLElement` 接口的只读属性 `dataset` 提供了对元素上自定义数据属性（`data-*`）读/写访问。它暴露了一个字符串映射（`DOMStringMap`），其中包含每个`data-*` 属性条目。
 
 ::: tip 备注：
 `dataset` 属性本身可以被读取，但是不能直接写入。相反，所有写入都必须是写入 `dataset` 的单个属性，而 `dataset` 又表示这些数据的属性。
@@ -322,7 +333,8 @@ function onKeyboard (e) {
 ## 谷歌浏览器使用`iframe`预览`pdf`隐藏工具栏
 
 ```html
-<iframe :src="`${pdf.url}#toolbar=0`" width="900" height="400" frameborder="0">
+<!-- frameborder 已在 HTML5 中废弃，改用 CSS border: 0 -->
+<iframe :src="`${pdf.url}#toolbar=0`" width="900" height="400" style="border: 0">
   <p>您的浏览器不支持iframe标签。</p>
 </iframe>
 ```

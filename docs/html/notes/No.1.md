@@ -37,7 +37,7 @@
 
 ## [`document.documentElement`](https://developer.mozilla.org/zh-CN/docs/Web/API/Document/documentElement)
 
-`Document.documentElement` 是一个会返回文档对象（`document`）的根元素的只读属性（如 HTML 文档的 `<html>` 元素）
+`Document.documentElement` 是一个会返回文档对象（`document`）的根元素的只读属性（如 `HTML` 文档的 `<html>` 元素）
 
 ### 语法
 
@@ -82,7 +82,7 @@ HTML 文档通常包含一个子节点 `<html>`，但在它前面可能还有个
 
 ## 只能输入数字和字母，并且小写字母自动转大写
 
-<input type="text" class="u-input" placeholder="请输入" oninput="value=value.toUpperCase().replace(/[\W]/g,'')" />
+<input type="text" class="u-input" placeholder="请输入" oninput="value=value.toUpperCase().replace(/[^A-Z0-9]/g,'')" />
 
 <style>
 .u-input {
@@ -94,5 +94,6 @@ HTML 文档通常包含一个子节点 `<html>`，但在它前面可能还有个
 </style>
 
 ```html
-<input type="text" placeholder="请输入" oninput="value=value.toUpperCase().replace(/[\W]/g,'')" />
+<!-- 注意：\W 等价于 [^A-Za-z0-9_]，会保留下划线，建议写成 [^A-Z0-9] -->
+<input type="text" placeholder="请输入" oninput="value=value.toUpperCase().replace(/[^A-Z0-9]/g,'')" />
 ```

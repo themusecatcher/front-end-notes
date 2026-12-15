@@ -8,15 +8,15 @@
 
 ### toString()
 
-1. **方法调用**: `toString()`是一个对象的方法，这意味着你可以调用任何对象的`toString()`方法来获取其字符串表示形式。如果对象没有定义`toString()`方法，或者该方法没有返回字符串，那么会调用对象的`Object.prototype.toString()`方法，这将返回一个表示对象类型和身份的字符串。
-2. **隐式/显式转换**: `toString()`通常用于显式转换，即你明确地想要将一个值转换为字符串。这种转换在`toString()`方法被调用时发生。
-3. **数值转换**: 对于数值来说，`toString()`可以指定进制（如二进制、八进制、十六进制等），这使得它在数值转换时更加灵活。
-4. **对象转换**: 当用于对象时，`toString()`会尝试调用对象的`toString`方法，这可能导致更复杂的输出，不仅仅是对象的字符串表示。
+1. **方法调用**: `toString()` 是对象上的方法，任何对象都可以调用它来获取字符串表示。对象自身没有 `toString` 时会沿原型链找到 `Object.prototype.toString`（返回 `[object Type]`）；如果 `toString` 存在却返回了非原始值，会再尝试 `valueOf`，两者都拿不到原始值时才抛 `TypeError`，不会自动回退到原型方法。
+2. **隐式/显式转换**: `toString()` 通常用于显式转换，即你明确地想要把一个值变成字符串。
+3. **数值转换**: 对于数值来说，`toString()` 可以指定进制（如二进制、八进制、十六进制等），这使得它在数值转换时更加灵活。
+4. **对象转换**: 当用于对象时，`toString()` 会尝试调用对象自己的 `toString` 方法，输出可能比单纯的类型标识复杂得多。
 
 ### String()
 
-1. **构造函数调用**: `String()`是一个构造函数，当你使用它时，你是在创建一个新的字符串对象。这意味着你可以用`new`关键字来调用`String()`，尽管在很多情况下，省略`new`也不会报错，因为JavaScript会尝试调用`String`作为函数。
-2. **隐式转换**: `String()`通常用于隐式类型转换，即在需要字符串的上下文中自动调用。例如，当你尝试将一个数值与一个字符串连接时，JavaScript会自动将数值转换为字符串，这背后就是`String()`在起作用。
+1. **函数调用**: 不带 `new` 调用 `String(x)` 只是把值转成**原始字符串**，不创建对象；只有 `new String(x)` 才会创建 `String` 包装对象（日常基本用不到）。所以省略 `new` 会导致完全不同的结果，并非「不报错」。
+2. **隐式转换**: 当你把一个数值与字符串连接时，JavaScript 会自动完成转换，这背后是 `ToString` 抽象操作，并不是在调用 `String()`。
 3. **简化性**: `String()`通常更简单直接，它总是返回一个字符串，而不管传入的是什么类型的值。
 
 ### 哪个更好？
@@ -152,7 +152,7 @@ function replacement (match: string) {
 `keydown` 事件触发于键盘按键按下的时候。
 与 `keypress` 事件不同的是，所有按键均会触发 `keydown` 事件，无论这些按键是否会产生字符值。
 
-键盘事件只能由 `<inputs>`, `<textarea>` 以及任何具有 `contentEditable` 或 `tabindex="-1"`属性的组件触发。
+键盘事件只在**获得焦点的元素**上触发。默认可聚焦的元素包括 `<input>`、`<textarea>`、`<select>`、`<button>`、带 `href` 的 `<a>`、任意 `tabindex` 值（`-1`、`0` 或正整数）的元素，以及设置了 `contenteditable` 的元素。
 
 - 这个例子展示了当你在`<input>`元素中按下一个按键时， `KeyboardEvent.code` 的取值
 
@@ -213,10 +213,10 @@ function logKey(e) {
 在像 `addEventListener()` 这样的方法中使用事件名称，或者设置事件处理器属性。
 
 ```js
-addEventListener('resize', (event: Event) => {})
-// 等价于 window.addEventListener('resize', reportWindowSize)
+// 等价于 window.addEventListener('resize', handler)
+addEventListener('resize', (event) => {})
 
-onresize = (event: Event) => {}
+onresize = (event) => {}
 ```
 
 ## [ResizeObserver](https://developer.mozilla.org/zh-CN/docs/Web/API/ResizeObserver) 监听元素尺寸调整
@@ -259,9 +259,6 @@ onresize = (event: Event) => {}
         - [`ResizeObserverEntry.target`](https://developer.mozilla.org/zh-CN/docs/Web/API/ResizeObserverEntry/target) <Tag :bordered="false" color="cyan">只读</Tag>
           对正在观察 `Element` 或 `SVGElement` 的引用。
 
-        ::: tip 备注
-        内容盒是放置内容的盒子，**即边框盒减去内边距和边框宽度**。**边框盒包含内容、内边距和边框**。更多解释参见盒模型。
-        :::
     - `observer`: 对 `ResizeObserver` 自身的引用，因此**需要它的时候，你要从回调函数的内部访问**。例如，**这可用于在达到特定的情况时，自动取消对观察者的监听**，但如果你不需要它，可以省略它。
   
   ```js

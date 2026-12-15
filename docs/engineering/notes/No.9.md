@@ -54,6 +54,8 @@ module.exports = {
 ```js
 // 源代码 → Loader1 → Loader2 → ... → 打包后的代码
 // 例如：SCSS文件 → sass-loader → css-loader → style-loader → JS包
+// 注意：loader 的执行顺序与 use 数组的书写顺序**相反**（从右到左、从下到上）
+// use: ['style-loader', 'css-loader', 'sass-loader'] 实际先执行 sass-loader
 ```
 
 ### Plugin（插件）

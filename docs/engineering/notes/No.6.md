@@ -17,7 +17,7 @@ http://example.com/#/user/profile
 - 使用 `URL` 中的 `#` 符号后面的部分作为路由路径
 - `#` 后面的内容不会发送到服务器
 - 不需要服务器端特殊配置
-- 兼容性更好（支持 `IE9+`）
+- 兼容性更好：`Vue Router 3` 在无 `History API` 时可退回 `hashchange`，老浏览器也能用（注意：`Vue Router 4` / `Vue 3` 本身已不支持 `IE`）
 
 #### 配置方式
 
@@ -49,7 +49,19 @@ const router = createRouter({
 
 `Hash` 模式利用了浏览器的一个特性：`URL` 中 `#` 后面的哈希值变化不会触发页面刷新，也不会重新向服务器发送请求
 
-> 核心机制
+> 先说结论：现代浏览器下两种模式的切换机制是同一套（`pushState` + `popstate`），只在 `URL` 形态上不同。`hashchange` 只是 `Vue Router 3` 在没有 `History API` 时的降级方案
+
+> 三个 API 的分工（两种模式共用）
+
+| API | 作用 | 关键点 |
+|-----|------|--------|
+| `pushState` | 改 `URL` + 新增一条历史记录 | 不刷新页面，也不触发任何事件 |
+| `replaceState` | 改 `URL` + 替换当前记录 | 不新增条目，后退回不到它 |
+| `popstate` | 激活另一条历史记录时触发 | 前进/后退、同文档 `hash` 跳转都会触发 |
+
+`router.push` 先匹配并跑完守卫，再 `pushState` 写 `URL`、更新 `currentRoute` 渲染，全程不靠事件；只有 `URL` 被浏览器改写时（前进/后退、改 `hash`、点锚点）才由 `popstate` 感知。`router.go(n)` 内部就是 `history.go(n)`
+
+> 降级机制（`supportsPushState === false` 时）
 
 ```javascript
 // 1. 监听 hashchange 事件
@@ -62,54 +74,78 @@ window.addEventListener('hashchange', () => {
 window.location.hash = '/user' // URL 变为 http://example.com/#/user
 ```
 
-> Vue Router 中的具体实现
+> Vue Router 3 源码节选（`src/history/hash.js`）
 
 ```js
-// HashHistory 类核心方法
-class HashHistory {
-  constructor(router) {
-    this.router = router
-    // 确保 URL 以 #/ 开头
-    ensureSlash()
-    // 监听 hash 变化
-    window.addEventListener('hashchange', () => {
-      this.transitionTo(getHash())
-    })
-  }
-  
-  push(location) {
-    // 改变 hash 不会导致页面刷新
-    window.location.hash = '#' + location
-  }
-  
-  replace(location) {
-    // 使用 replace 不会产生历史记录
-    const url = window.location.href.replace(/(#.*)$/, '#' + location)
-    window.location.replace(url)
+setupListeners() {
+  // 支持 pushState 就监听 popstate，只有降级才监听 hashchange
+  const eventType = supportsPushState ? 'popstate' : 'hashchange'
+  window.addEventListener(eventType, () => {
+    if (!ensureSlash()) return
+    this.transitionTo(getHash())
+  })
+}
+
+push(location) {
+  // 先完成导航，成功后再改 URL
+  this.transitionTo(location, (route) => pushHash(route.fullPath))
+}
+
+function pushHash(path) {
+  if (supportsPushState) {
+    pushState(getUrl(path)) // 写入带 # 的完整 URL，页面不刷新
+  } else {
+    window.location.hash = path // 降级：改 hash
   }
 }
 
-function ensureSlash() {
-  if (window.location.hash) {
-    return
-  }
-  window.location.hash = '/'
+function getUrl(path) {
+  const href = window.location.href
+  const i = href.indexOf('#')
+  return `${i >= 0 ? href.slice(0, i) : href}#${path}`
 }
 
 function getHash() {
+  // 不用 location.hash：Firefox 会预解码
   const href = window.location.href
   const index = href.indexOf('#')
   return index === -1 ? '' : href.slice(index + 1)
 }
 ```
 
+> Vue Router 4 的实现（简化，hash 模式只是 `base` 带 `#` 的 history 模式）
+
+```js
+function createWebHashHistory(base) {
+  // 默认取当前路径 + 查询串，再补上 #
+  base = location.host ? base || location.pathname + location.search : ''
+  if (!base.includes('#')) base += '#'
+  return createWebHistory(base) // 复用同一套 pushState / popstate 实现
+}
+
+// 唯一的差异：从 URL 的哪一段解析路由
+// 简化：省略了 stripBase(base)，以及自定义 # 前缀与 URL 不匹配时的分支
+function createCurrentLocation(base, location) {
+  const { pathname, search, hash } = location
+  const hashPos = base.indexOf('#')
+  if (hashPos > -1) {
+    // base 含 #：路由在 hash 里（/#/user → /user）
+    let pathFromHash = hash.slice(base.slice(hashPos).length)
+    if (pathFromHash[0] !== '/') pathFromHash = '/' + pathFromHash
+    return pathFromHash
+  }
+  // base 不含 #：路由在 pathname + search 里（/user?id=1）
+  return pathname + search + hash
+}
+```
+
 > 路由切换流程
 
 1. **用户点击链接** → 触发 `router-link` 组件
-2. **调用 `router.push()`** → 设置 `window.location.hash`
-3. **触发 `hashchange` 事件** → `Vue Router` 监听到变化
-4. **匹配路由** → 根据 `hash` 找到对应组件
-5. **更新视图** → 渲染对应组件
+2. **调用 `router.push()`** → 解析目标地址并跑守卫，不依赖事件（守卫返回 `false` 时 `URL` 不变）
+3. **守卫通过后写入 `URL`** → `pushState` 改写 `URL`（降级时才改 `window.location.hash`）
+4. **更新视图** → 更新 `currentRoute` 触发渲染
+5. **前进/后退** → 由 `popstate` 事件回调重新匹配（降级时才靠 `hashchange`）
 
 ### 2. `HTML5` 模式 (`History` 模式)
 
@@ -121,7 +157,7 @@ http://example.com/user/profile
 
 #### 特点
 
-- 使用 `HTML5 History API`（`pushState`, `replaceState`）
+- `URL` 是真实路径，由 `History API`（`pushState`, `replaceState`）改写
 - `URL` 更加简洁美观
 - 需要服务器端配合配置
 - 需要现代浏览器支持
@@ -177,13 +213,14 @@ app.use(history())
 #### 优点
 
 - `URL` 简洁美观，没有 `#` 符号
-- 更好的 `SEO` 支持
+- `URL` 更规范，更利于 `SEO`（真正生效仍需 `SSR` / 预渲染）
 - 更符合传统 `URL` 习惯
 
 #### 缺点
 
 - 需要服务器端配置
 - 如果配置不当，刷新页面会出现 `404`
+- 配置正确后服务器又不再返回 `404`，需要在应用内加通配路由兜底（如 `/:pathMatch(.*)`）
 - 兼容性要求较高
 
 #### HTML5 模式的路由切换原理
@@ -195,20 +232,20 @@ app.use(history())
 > 核心机制 - History API
 
 ```js
-// 1. 添加历史记录并改变 URL
+// 1. 添加历史记录并改变 URL（title 参数会被浏览器忽略）
 history.pushState(state, title, '/user') // URL 变为 http://example.com/user
 
 // 2. 替换当前历史记录
 history.replaceState(state, title, '/user')
 
-// 3. 监听 popstate 事件（点击浏览器的前进/后退按钮时）
+// 3. 监听 popstate 事件（前进/后退、同文档的 hash 跳转都会触发）
 window.addEventListener('popstate', (event) => {
-  const path = window.location.pathname
+  const path = window.location.pathname + window.location.search
   // 根据路径更新视图
 })
 ```
 
-> Vue Router 中的具体实现
+> Vue Router 3 源码的简化示意（真实实现先 `transitionTo` 成功再改 `URL`）
 
 ```js
 // HTML5History 类核心方法
@@ -223,15 +260,16 @@ class HTML5History {
   }
   
   push(location) {
-    // 使用 pushState 改变 URL
-    history.pushState({ key: Date.now() }, '', location)
-    this.transitionTo(location)
+    // 真实源码先 transitionTo，成功后再改 URL，避免导航被取消后 URL 已变
+    this.transitionTo(location, () => {
+      history.pushState({ key: Date.now() }, '', location)
+    })
   }
   
   replace(location) {
-    // 使用 replaceState 替换当前 URL
-    history.replaceState({ key: Date.now() }, '', location)
-    this.transitionTo(location)
+    this.transitionTo(location, () => {
+      history.replaceState({ key: Date.now() }, '', location)
+    })
   }
   
   getCurrentLocation() {
@@ -247,9 +285,9 @@ class HTML5History {
 > 路由切换流程
 
 1. **用户点击链接** → 触发 `router-link` 组件
-2. **调用 `router.push()`** → 执行 `history.pushState()`
-3. **手动触发路由匹配** → `Vue Router` 主动匹配路由
-4. **更新视图** → 渲染对应组件
+2. **调用 `router.push()`** → 解析目标地址并跑守卫（守卫返回 `false` 时 `URL` 不变）
+3. **守卫通过后写入 `URL`** → 执行 `history.pushState()`
+4. **更新视图** → 更新 `currentRoute` 触发渲染
 5. **前进/后退处理** → 通过 `popstate` 事件监听
 
 ### 3. 主要区别对比
@@ -258,18 +296,21 @@ class HTML5History {
 |------|-----------|------------|
 | `URL` 表现形式 | 带 `#` 符号 (如 `http://example.com/#/home`) | 无 `#`，为标准路径 (如 `http://example.com/home`) |
 | 服务器配置 | 无需特殊配置  | 必须配置，将所有非静态资源请求重定向到 `index.html` |
-| 底层原理 | 基于 `hashchange` 事件 | 基于 `HTML5 History API` (`pushState`, `replaceState`)，监听 `popstate` 事件 |
-| 浏览器兼容性 | 兼容性极好 (支持 `IE8+`) | 需要 `IE10+` 等现代浏览器支持 |
-| `SEO` 友好性 | 较差，传统搜索引擎可能忽略 `#` 后内容 | 较好，`URL` 更规范，易于搜索引擎理解 |
-| 路径包含 | `#` 后面部分 | 整个路径 |
+| 底层原理 | `Vue Router 4` 复用 `createWebHistory`，同样用 `pushState` + `popstate`（`hashchange` 仅 `Vue Router 3` 降级用） | 基于 `HTML5 History API` (`pushState`, `replaceState`)，监听 `popstate` 事件 |
+| 浏览器兼容性 | 与 `history` 模式一致，同样依赖 `History API`（`Vue Router 4` / `Vue 3` 均不支持 `IE`；仅 `Vue Router 3` 在无 `pushState` 时可退回 `hashchange`） | 依赖 `History API`，需要较现代的浏览器（`IE10+` 才有，且 `Vue 3` 已不支持 `IE`） |
+| `SEO` 友好性 | 较差，搜索引擎一般不索引 `#` 后内容 | `URL` 更规范、便于分享与收录，但要真正利于 `SEO` 仍需 `SSR` / 预渲染 |
+| 路径包含 | `#` 之后的部分（含查询参数，如 `#/user?id=1`） | `pathname` + `search`（如 `/user?id=1`） |
 
 ### 4. 两种模式路由切换对比
 
 #### 1. `URL` 改变方式
 
 ```javascript
-// Hash 模式
-window.location.hash = '/user'  // 触发 hashchange
+// Hash 模式（Vue Router 内部做法，与 history 模式相同）
+history.pushState({}, '', '/#/user')  // 不会触发 popstate，需手动更新视图
+
+// Hash 模式（降级 / 手写简易路由）
+window.location.hash = '/user'  // 会触发 popstate + hashchange（先 popstate）
 
 // History 模式
 history.pushState({}, '', '/user')  // 不会触发 popstate
@@ -278,7 +319,9 @@ history.pushState({}, '', '/user')  // 不会触发 popstate
 #### 2. 事件监听机制
 
 ```javascript
-// Hash 模式 - 自动监听
+// Hash 模式 - 现代浏览器与 history 模式一致
+window.addEventListener('popstate', callback)  // 前进/后退、改 hash、点锚点都会触发
+// 所以只监听 popstate 就够；降级实现才需要 hashchange
 window.addEventListener('hashchange', callback)
 
 // History 模式 - 需要手动处理
@@ -288,7 +331,7 @@ window.addEventListener('popstate', callback)  // 只监听浏览器行为
 
 #### 3. 完整实现示例
 
-**`Hash` 模式完整流程：**
+**`Hash` 模式完整流程（Vue 2 + Vue Router 3 的 `mode` 选项写法，仅示意）：**
 
 ```js
 class VueRouter {
@@ -313,7 +356,7 @@ class VueRouter {
 }
 ```
 
-**router-link 组件实现：**
+**router-link 组件实现（Vue 2 + Vue Router 3 写法，仅示意；v4 中 `href` 由 `router.resolve(to).href` 计算）：**
 
 ```vue
 <template>
@@ -353,12 +396,12 @@ export default {
 
 | 方面 | `Hash` 模式 | History 模式 |
 |------|-----------|--------------|
-| **URL 改变** | 修改 `window.location.hash` | 调用 `history.pushState()` |
-| **事件监听** | `hashchange` 事件 | `popstate` 事件 + 手动触发 |
+| **URL 改变** | 同样调用 `history.pushState()`，只是 `URL` 里带 `#`（降级实现才改 `location.hash`） | 调用 `history.pushState()` |
+| **事件监听** | 与 `history` 模式一致：`popstate` + 手动触发（降级实现才用 `hashchange`） | `popstate` 事件 + 手动触发 |
 | **页面刷新** | 不会刷新页面 | 不会刷新页面 |
-| **服务器请求** | 只请求 `#` 前部分 | 会请求完整路径（需配置） |
-| **前进后退** | 通过 `hashchange` 自动处理 | 通过 `popstate` 自动处理 |
-| **编程式导航** | 设置 `location.hash` | 调用 `history.pushState()` |
+| **服务器请求** | 只请求 `#` 前部分，`#` 后内容从不发送 | 首次访问/刷新会请求完整路径（需配置回退） |
+| **前进后退** | 通过 `popstate` 自动处理（降级实现才用 `hashchange`） | 通过 `popstate` 自动处理 |
+| **编程式导航** | 调用 `history.pushState()`（降级实现才设置 `location.hash`） | 调用 `history.pushState()` |
 
 ### 5. 实际使用建议
 
@@ -366,7 +409,7 @@ export default {
 
 - 项目不需要考虑 `SEO`
 - 服务器配置受限
-- 需要支持较老浏览器
+- 需要兼容老浏览器（仅 `Vue Router 3` 有降级价值）
 - 快速原型开发
 
 #### 使用 `HTML5` 模式的情况
@@ -391,9 +434,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 
 const router = createRouter({
   history: createWebHashHistory(),
-  routes: [
-    //...
-  ],
+  routes,
 })
 
 // History 模式
@@ -401,9 +442,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 const router = createRouter({
   history: createWebHistory(),
-  routes: [
-    //...
-  ],
+  routes,
 })
 
 // 导航守卫两种模式都适用

@@ -12,8 +12,13 @@
 
 | 对比项 | Yalc | npm link |
 |--------|------|----------|
-| 依赖引用方式 | 解压到 `.yalc` 和 `node_modules`，接近正常使用方式 | 符号链接 |
-| 变更反射 | 通过 `yalc push` 传播到消费者 | 链接模块导致环境不一致 |
+| 依赖引用方式 | 复制到 `.yalc` 和 `node_modules`，接近正常安装 | 符号链接：包目录先软链到全局 `node_modules`，项目 `node_modules` 再软链到这份全局链接 |
+| 更新传播 | 通过 `yalc push` 推送到所有引用方 | 源码改动即时生效、无需推送（使用方读 `dist` 时需配合 `build --watch`） |
+| 依赖解析 | 包位于 `node_modules` 正常位置，依赖提升与 `peerDependencies` 行为同真实安装 | 按源码目录的真实路径解析，易出现重复依赖/双框架实例（需 `resolve.alias` / `dedupe` 兜底） |
+| 包内容 | 走打包过滤（`files` 字段），与正式发布一致 | 整个源码目录（含 `src`、测试文件），`main` 指向的 `dist` 未构建时也会被读到 |
+| 使用方记录 | 写入 `package.json`（`file:.yalc/<name>`）和 `yalc.lock`，环境可追溯 | 不改 `package.json`，`npm ci` 必清、`npm install` 常把链接剪掉，环境不可复现 |
+| 已知缓存问题 | 版本号不变时打包器复用旧缓存，需 `--sig` 或手动改 `version`（见第四节） | 无版本快照问题，但符号链接会带来预构建、依赖去重、`server.fs.allow` 等额外配置 |
+| 清理方式 | `yalc remove --all` 后重装正式依赖 | `npm unlink` 后重装依赖 |
 | 适用场景 | 适合同时在多个应用中验证 | 适合小规模或一次性验证 |
 
 `Yalc` 会在项目中创建一个 `yalc.lock` 文件（类似于 `yarn.lock` 和 `package-lock.json`），用于确保一致性。
@@ -54,7 +59,7 @@ yarn build
 yalc publish
 ```
 
-执行 `yalc publish` 后，包会被复制到本地 `Yalc` 存储库中（默认位于 `~/.yalc`）。
+执行 `yalc publish` 后，包会被复制到本地 `Yalc` 存储库中（macOS/Linux 为 `~/.yalc`，Windows 为 `%LOCALAPPDATA%\Yalc`，可用 `yalc dir` 查看实际路径）。
 
 #### 3.2 在项目中使用（使用方侧）
 
@@ -97,13 +102,15 @@ yalc push
 
 <br/>
 
-**这是使用 Yalc 时最容易被忽略的问题。** 当你执行 `yalc push` 更新了本地包后，使用方的构建工具（Webpack、Next.js、Vite 等）可能因为缓存而无法感知到变化。
+**这是使用 Yalc 时最容易被忽略的问题。** 当你执行 `yalc push` 更新了本地包后，使用方的构建工具（Webpack、Next.js、Vite、Nuxt 等）可能因为缓存而无法感知到变化。
 
 #### 4.1 问题根源
 
 <br/>
 
-`Webpack` 等构建工具会基于 `package.json` 中的版本号来缓存 `node_modules` 中的模块。如果每次 `yalc push` 时包版本号保持不变，即使包内容发生了变化，构建工具仍会使用缓存，导致更新不生效。
+`Webpack` 的持久化缓存依赖**文件系统快照**，而 `node_modules` 默认被视为「包管理器托管的稳定路径」（`snapshot.managedPaths`）。对这类路径，`Webpack` **不会逐个文件做快照**，只记录每个包的 `name@version`；只有这个字符串变了，基于该包构建的产物才会失效。
+
+所以 `yalc push` 把文件替换掉、但版本号仍是 `1.0.0` 时，`Webpack` 认为包没变，直接复用旧缓存——**更新不生效的根因是版本号没变，而不是文件没更新**。
 
 #### 4.2 Webpack 缓存清理方案
 
@@ -115,11 +122,13 @@ yalc push
 yalc push --sig
 ```
 
-`--sig` 选项会在部署的包版本号中添加当前构建签名，强制 `Webpack` 重新构建。
+`--sig` 是 `signature`（签名）的缩写：它会在发布到 `yalc` 仓库的包版本号后追加**内容哈希签名**（形如 `1.0.0+3f2a1b9c`，`+` 之后是 semver 的 build metadata）。包内容一变哈希就变，`name@version` 随之变化，`Webpack` 的缓存自然失效。
+
+> 版本行为：`yalc` 自 `1.0.0-pre.51` 起**默认关闭签名**，必须显式传 `--sig`。想省掉每次都敲参数，可在包目录的 `.yalcrc` 中写 `sig=true`。
 
 **方案二：修改 package.json 版本号**
 
-每次发布前手动更新 `package.json` 中的 `version` 字段。
+每次发布前手动更新 `package.json` 中的 `version` 字段。原理与 `--sig` 相同，只是签名由你手写。
 
 **方案三：禁用 Webpack 缓存（仅开发环境）**
 
@@ -131,15 +140,18 @@ module.exports = {
 };
 ```
 
-或设置：
+或只把 `yalc` 包从「托管路径」里摘出来，让它按普通文件校验（`webpack` 5.90+）：
 
 ```js
 module.exports = {
   snapshot: {
-    managedPaths: [],  // 让 Webpack 不缓存 node_modules
+    // 比清空 managedPaths 更精准，只影响这一个包
+    unmanagedPaths: ['node_modules/<package-name>'],
   },
 };
 ```
+
+若版本低于 5.90 没有 `unmanagedPaths`，才退化为 `managedPaths: []`——代价是所有 `node_modules` 都逐文件校验，构建会变慢。
 
 **方案四：手动清理 Webpack 缓存**
 
@@ -155,25 +167,26 @@ rm -rf .angular/cache
 
 <br/>
 
-`Next.js` 会将构建产物缓存到 `.next` 文件夹中，`yalc push` 后变化可能不会自动反映。
+`Next.js` 的构建产物与持久化缓存都在 `.next/` 目录中（缓存主要在 `.next/cache`），`yalc push` 后变化可能不会自动反映。
 
-**方案一：删除 .next 文件夹（最常用）**
+**方案一：删除缓存目录（先轻后重）**
 
 ```bash
 # 停止 Next.js 开发服务器
-# 删除 .next 文件夹
-rm -rf .next
-# 重新启动
+rm -rf .next/cache   # 先只删缓存
 yarn dev
+
+# 仍不生效，再删整个构建目录
+rm -rf .next
 ```
 
 **方案二：使用脚本自动重启**
 
 可以编写脚本在每次 `yalc push` 后自动重启 `Next.js` 开发服务器。
 
-**方案三：使用 `next-remote-watch`**
+**方案三：使用 `next-remote-watch`（不推荐）**
 
-第三方库 `next-remote-watch` 可以解决本地包更新不刷新的问题。
+第三方库 `next-remote-watch` 可以解决本地包更新不刷新的问题，但项目多年未更新，优先用方案一。
 
 #### 4.4 Vite 缓存清理方案
 
@@ -203,17 +216,41 @@ export default {
 };
 ```
 
-**方案四：配置 Vite 不缓存特定包**
+**方案四：让 Vite 不预构建该包**
 
-在 `vite.config.js` 中配置 `server.watch` 来优化对本地包变更的监听。
+`Vite` 的预构建缓存只认依赖的版本与配置哈希，对 `file:` 依赖的内容变化不敏感，把该包排除在预构建之外最直接：
 
-#### 4.5 各框架缓存清理速查表
+```js
+// vite.config.js
+export default {
+  optimizeDeps: {
+    exclude: ['<package-name>'],  // 跳过预构建，直接加载该包
+  },
+};
+```
+
+> 前提是该包本身是 `ESM` 产物；`CJS` 包被排除后可能报错。
+
+#### 4.5 Nuxt 缓存清理方案
+
+<br/>
+
+`Nuxt` 的开发服务器底层是 `Vite`，同样受预构建缓存影响；此外 `.nuxt/` 里还有自动导入、组件、类型等生成物。最省事的是用官方清理命令：
+
+```bash
+npx nuxt cleanup
+```
+
+它一次性删除 `.nuxt`、`.output`、`node_modules/.vite`、`node_modules/.cache`，比逐个目录 `rm -rf` 可靠。
+
+#### 4.6 各框架缓存清理速查表
 
 | 框架/工具 | 缓存位置 | 清理命令 |
 |-----------|---------|---------|
 | Webpack | `node_modules/.cache` | `rm -rf node_modules/.cache` |
-| Next.js | `.next/` | `rm -rf .next` |
+| Next.js | `.next/`（缓存位于 `.next/cache`） | `rm -rf .next/cache` 或 `rm -rf .next` |
 | Vite | `node_modules/.vite` | `rm -rf node_modules/.vite` |
+| Nuxt | `.nuxt/`、`node_modules/.vite` | `npx nuxt cleanup` |
 | Angular | `.angular/cache` | `rm -rf .angular/cache` |
 
 ### 五、其他常用命令
@@ -224,7 +261,7 @@ export default {
 | `yalc remove <package>` | 移除指定的 Yalc 包 |
 | `yalc remove --all` | 移除所有 Yalc 包 |
 | `yalc installations show <package>` | 显示包的安装位置 |
-| `yalc installations clean <package>` | 清理包的安装记录 |
+| `yalc installations clean <package>` | 从本地仓库下架该包（并清理安装记录） |
 
 ### 六、最佳实践
 
@@ -259,11 +296,13 @@ yalc remove --all
 
 #### 6.4 定时清理全局 Yalc 存储
 
-`Yalc` 的全局存储位于 `~/.yalc`，可以定期清理以释放磁盘空间：
+`Yalc` 的全局存储位于 `~/.yalc`（Windows 为 `%LOCALAPPDATA%\Yalc`），可以定期清理以释放磁盘空间：
 
 ```bash
 rm -rf ~/.yalc
 ```
+
+> ⚠️ 这会删掉**所有**已发布的包，仍在引用它们的项目将无法再 `yalc update`。只想下架某一个包时，用 `yalc installations clean <package>` 更安全。
 
 ### 七、常见问题排查清单
 
@@ -272,7 +311,7 @@ rm -rf ~/.yalc
 1. ✅ 确认包侧已执行 `yarn build` 构建最新代码
 2. ✅ 确认已执行 `yalc push`（而非仅 `yalc publish`）
 3. ✅ 检查使用方 `node_modules` 中的包文件是否已更新
-4. ✅ 清除对应构建工具的缓存（参考速查表）
-5. ✅ 尝试 `yalc push --sig` 或更新包版本号
-6. ✅ 尝试硬刷新浏览器（Ctrl+Shift+R / Cmd+Shift+R）
+4. ✅ 确认包版本号已变化（`yalc push --sig`，或手动改 `version`）
+5. ✅ 清除对应构建工具的缓存（参考速查表）
+6. ✅ 尝试硬刷新浏览器（`Ctrl+Shift+R` / `Cmd+Shift+R`）
 7. ✅ 如仍不生效，尝试完全删除 `node_modules` 和 `lock` 文件后重新安装

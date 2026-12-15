@@ -40,7 +40,7 @@ object-position: 250px 125px;
 ```
 
 ```css
-.u-head {
+.u-font {
   font-family: SourceHanSerifCN;
   font-size: 28px;
   font-weight: 600;
@@ -54,38 +54,68 @@ object-position: 250px 125px;
 ```
 
 ::: tip
-浏览器支持：
-**Internet Explorer 9，Firefox，Opera，Chrome, 和 Safari 支持 @font-face 规则.**
+浏览器支持：现代浏览器均已支持 `@font-face`，字体格式推荐按 `woff2 → woff → ttf` 的顺序做回退，`woff2` 压缩率最高（IE 时代的 `.eot`、`.ttf/.otf` 兼容写法已无必要）。
 
-但是, Internet Explorer 9 只支持 .eot 类型的字体, Firefox, Chrome, Safari, 和 Opera 支持 .ttf 与.otf 两种类型字体.
-注意： Internet Explorer 8 及更早IE版本不支持 @font-face 规则.
+另外 `src: url(~@/assets/...)` 中的 `~@` 是 **webpack 别名解析**的写法，只在 vue-cli / webpack 项目下有效，Vite 中应直接使用相对路径或 `@/`（需配置 `resolve.alias`）。
 :::
 
 ## `box-sizing` 属性
 
-CSS3 `box-sizing` 属性可以设置 `width` 和 `height` 属性中是否包含了 `padding`(内边距) 和 `border`(边框)。
+`box-sizing` 决定 **`width` / `height` 究竟算到哪一层盒子**：只算内容区，还是把 `padding` 与 `border` 也算进去。两种取值都**不包含 `margin`**，外边距始终在盒子外部。
 
-语法：`box-sizing: content-box|border-box|inherit`
+语法：`box-sizing: content-box | border-box`（初始值 `content-box`，**不是继承属性**）
 
 值 | 说明
 -- | --
-`content-box` | 这是 CSS2.1 指定的宽度和高度的行为。指定元素的宽度和高度（最小/最大属性）适用于 `box` 的宽度和高度。元素的填充和边框布局和绘制指定宽度和高度除外
-`border-box` | 指定宽度和高度（最小/最大属性）确定元素边框。也就是说，对元素指定宽度和高度包括了 `padding` 和 `border` 。通过从已设定的宽度和高度分别减去边框和内边距才能得到内容的宽度和高度。
-`inherit` | 指定 `box-sizing` 属性的值，应该从父元素继承
+`content-box` | **默认值，标准盒模型（`CSS2.1` 行为）**。`width` / `height` 只表示**内容区**尺寸，`padding` 与 `border` 在内容区之外额外增加。例如 `width: 350px; border: 10px solid black` 的元素实际占据 **370px**（350 + 10 × 2）。
+`border-box` | **IE 怪异模式（Quirks）使用的盒模型**。`width` / `height` 包含**内容区 + `padding` + `border`**，但不含 `margin`。同样的样式实际占据 **350px**，内容区被压缩为 **330px**（350 − 10 × 2）。内容区尺寸最小为 `0`，不会为负，因此无法用 `border-box` 让元素「消失」。
 
-::: tip
-不使用 CSS3 `box-sizing` 属性
+> `inherit`、`initial`、`unset`、`revert` 属于 **CSS 全局关键字**，对所有属性都适用，并非 `box-sizing` 独有的取值。
 
-默认情况下，元素的宽度与高度计算方式如下：
+::: tip 两种盒模型的尺寸换算
+以 `width: 160px; height: 80px; padding: 20px; border: 8px solid` 为例：
 
-- **元素实际宽度 = width(宽) + padding(内边距) + border(边框)**
-- **元素实际高度 = height(高) + padding(内边距) + border(边框)**
+- `content-box`：总宽 = 160 + 20 × 2 + 8 × 2 = **216px**，总高 = 80 + 20 × 2 + 8 × 2 = **136px**，内容区仍是 160 × 80
+- `border-box`：总宽 = **160px**，总高 = **80px**，内容区被压缩为 104 × 24
+
+新项目通常直接统一成 `border-box`，让「写多少就占多少」：
+
+```css
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+```
+
+但**对外发布的组件库要谨慎**：若使用方站点没有设置该值，组件在对方项目里的尺寸表现会与本地不同，建议在组件内部显式声明 `box-sizing`。
 :::
 
 ## `:root` 伪类
 
-`:root` 这个 CSS 伪类匹配文档树的根元素。对于 HTML 来说，`:root` 表示 `<html>` 元素，除了优先级更高之外，与 `html` 选择器相同。
-在声明全局 CSS 变量时 `:root` 会很有用：
+`:root` 这个 `CSS` 伪类匹配文档树的根元素。对于 `HTML` 来说，`:root` 表示 `<html>` 元素——两者的差别不在「选中谁」，而在**权重**：它们命中同一个元素，但 `:root` 的优先级更高。
+
+**先简单说下「特异性」（`specificity`）**
+
+特异性是浏览器在**多条规则命中同一个元素、且声明了同一个属性**时，用来决定「听哪一条」的计分规则。它按三元组 `(a, b, c)` **逐位比较**（不是把分数相加），高位大者直接胜出：
+
+| 组成 | 计入 | 记作 |
+|--|--|--|
+| `#id` | ID 选择器 | a |
+| `.class`、`[attr]`、`:hover` | 类 / 属性 / 伪类 | b |
+| `div`、`::before` | 类型选择器 / 伪元素 | c |
+
+通用选择器 `*` 与组合符（空格、`>`、`+`、`~`）不计分；`:where()` 内部计 `0` 分，`:is()` / `:not()` 取括号内最高值；行内 `style` 高于以上所有选择器（`!important` 除外）。
+
+于是 `html` 是 `(0, 0, 1)`，`:root` 是 `(0, 1, 0)`——伪类占 `b` 位，所以在其他条件相同时，**`:root` 会压过 `html`**。
+
+**这就是 `:root` 更适合当「全局宿主」的原因**
+
+1. **更容易压住已有样式**：组件库、老项目普遍用 `html` / `body` 写全局样式，在 `:root` 里声明同名属性天然胜出，不必靠 `!important`。
+2. **不绑定标签名**：`:root` 匹配的是「文档树的根元素」，独立 `SVG` / `XML` 文档的根节点同样命中；`html` 只在 `HTML` 命名空间下生效。
+3. **变量天然全局**：根元素是所有元素的祖先，在这里声明的自定义属性会被整棵树继承，这也是社区惯例写成 `:root { --x: ... }` 的原因。
+
+在声明全局 `CSS` 变量时 `:root` 会很有用：
 
 ```css
 :root {
@@ -101,6 +131,12 @@ CSS3 `box-sizing` 属性可以设置 `width` 和 `height` 属性中是否包含�
   color: var(--main-color);
 }
 ```
+
+::: warning 覆盖 `:root` 时的权重陷阱
+`[data-theme='dark']` 的特异性同样是 `(0, 1, 0)`，与 `:root` 平级，此时只能靠书写顺序决胜，顺序写反主题就切不动。所以主题覆盖通常写成 `html[data-theme='dark']`（`(0, 1, 1)`）或 `:root[data-theme='dark']`（`(0, 2, 0)`），参见 [SASS · 主题切换](/css/sass/No.2) 中的写法。
+
+另外 `:root` 只匹配文档树根，**Shadow DOM 内部拿不到它**（shadow root 不是元素），组件里需要改用 `:host` 或依赖变量继承。
+:::
 
 ## 固定宽度内，实现不同字数人名左右对齐排列
 
@@ -146,14 +182,36 @@ CSS3 `box-sizing` 属性可以设置 `width` 和 `height` 属性中是否包含�
 }
 ```
 
-## 如何动态设置伪元素 `&:before` 和 `&:after` 样式
+::: tip 这段「魔法」的原理
+`text-align: justify` 只对**除最后一行以外**的行生效。这里只有一行文本，而这唯一的一行**同时也是「最后一行」**，所以「王二」默认不会被拉开。
 
-> 使用css变量：var(--border-width)
+`::after` 生成的空 `inline-block` 宽度是 `100%`，放不进首行剩余的空间，会被挤到**下一行**；于是「王二」所在的那一行不再是最末行（最末行变成了这个看不见的空元素），`justify` 才开始对它生效。它是**布局手段，不是装饰**，删掉就会退回不拉伸的状态。
+
+现代浏览器也可以直接用 `text-align-last: justify`（`Safari 16+` 支持），只有需要兼容更老的版本时才继续保留上面的 `::after` 方案。
+:::
+
+## 如何动态设置伪元素 `::before` 和 `::after` 样式
+
+> 用 CSS 变量把值传给伪元素：`var(--border-width)`
+
+**为什么是 `&::before` 而不是 `&:before`**
+
+`::` 是 **伪元素**（`pseudo-element`）的标准写法，`:` 是 **伪类**（`pseudo-class`）的写法。`before` / `after` / `first-line` / `first-letter` 属于 `CSS2.1` 时代的伪元素，当时用单冒号书写，浏览器为向后兼容一直保留，所以 `:before` 至今仍然生效；但 `::selection`、`::placeholder`、`::marker` 等较新的伪元素**只认双冒号**，写成单冒号会直接失效。统一用 `::` 既能通过 `stylelint` 的 `selector-pseudo-element-colon-notation: double` 检查，也避免同一份代码里混用两种写法。
+
+| 写法 | 类型 | 是否生效 |
+|--|--|--|
+| `&::before` | 伪元素（标准写法） | 是 |
+| `&:before` | 伪元素（兼容写法） | 是，但仅限 `before` / `after` / `first-line` / `first-letter` |
+| `:hover`、`:nth-child()` | 伪类 | 是 |
+| `::hover` | — | 否，伪类不能写双冒号 |
+
+`&` 只是 Sass / Less 的**父选择器占位符**，`&::before` 编译后就是 `.m-divider::before`，冒号数量不会被预处理成别的形式。
 
 ```html
+<!-- Vue：用对象写法设置自定义属性更清晰，变量名必须带 -- 前缀 -->
 <div
   class="m-divider"
-  :style="`--border-width: ${borderWidth}px;`">
+  :style="{ '--border-width': borderWidth + 'px' }">
 </div>
 ```
 
@@ -164,22 +222,30 @@ CSS3 `box-sizing` 属性可以设置 `width` 和 `height` 属性中是否包含�
   margin: 16px 0;
   width: 100%;
   min-width: 100%;
-  &:before, &:after {
+  &::before,
+  &::after {
     position: relative;
     width: 50%;
-    border-top-width: var(--border-width);
+    border-top-width: var(--border-width, 1px); // 兜底值：变量未定义时避免整条声明失效
     border-top-style: solid;
     border-top-color: rgba(5, 5, 5, 0.06);
-    transform: translateY(50%);
-    content: '';
+    transform: translateY(50%); // 像素级视觉微调，容器已 align-items: center 时可省略
+    content: ''; // 伪元素必须声明 content 才会生成
   }
 }
 ```
 
+::: tip 为什么变量能作用到伪元素
+自定义属性（`--*`）是**可继承**的：声明在宿主元素上的 `--border-width`，会被它的 `::before` / `::after` 继承到，所以伪元素里能读到。
+
+反过来，伪元素**没有独立的 DOM 节点**，`document.querySelector('.m-divider::before')` 选不中、JavaScript 也无法直接改它的样式——只能像上面这样通过宿主元素的 CSS 变量、类名切换或 `:style` 间接控制。这就是「动态设置伪元素样式」只能走 CSS 变量这条路的原因。
+:::
+
 ## flex布局介绍
 
-- 父级元素设置为 `flex` 布局后，子元素的 `float`、`clear`、`vertical-align` 属性都会失效
-- 父级元素设置为 `flex` 布局后，所有的子元素都变成了行内块 `inline-block` 元素
+- 父级元素设置为 `flex` 布局后，其流内子元素（flex item）上的 `float`、`clear`、`vertical-align` 都不再生效：flex item 不处于块级格式化上下文中，浮动无从谈起；垂直对齐改由 `align-items` / `align-self` 控制
+- 父级元素设置为 `flex` 布局后，所有子元素都会成为 **flex item**，其 `display` 会被「块级化」（blockification：`inline` → `block`、`inline-block` → `block`、`inline-flex` → `flex`），但改的只是**外在显示类型**，内在类型保留
+- 块级化**不等于**它变成块级盒子：flex item 本质是 **flex-level box**，位置与尺寸由 flex 容器接管。因此宽度既不是块级盒子的「撑满父容器」，也不是 `inline-block` 的「收缩包裹」，而由 `flex-basis` / `flex-grow` / `flex-shrink` 与内容尺寸共同决定
 
 [MDN flex 布局基本概念](https://developer.mozilla.org/zh-CN/docs/Web/CSS/CSS_flexible_box_layout/Basic_concepts_of_flexbox)
 
@@ -262,6 +328,19 @@ gap: unset;
 - `<percentage>`: 网格线之间的间隙宽度，为相对于当前元素尺寸的百分比。
 
 ### 示例
+
+#### 单值写法
+
+只写一个 `gap` 值时，行间距与列间距相同，等价于写成两个相同的值：
+
+```css
+.gap-single {
+  gap: 20px; // 等价于 gap: 20px 20px
+  gap: 1em;  // 等价于 gap: 1em 1em
+}
+```
+
+需要行列间距不同时才写两个值，顺序为「行间距 列间距」，如 `gap: 20px 5px`。
 
 #### 弹性布局
 
@@ -469,7 +548,7 @@ radial-gradient(circle at center, red 0, blue, green 100%)
 ### 值
 
 - `<position>`
- ` <position>` 与 `background-position` 或者 `transform-origin` 类似。如果没有指定，**默认为中心点**。
+  与 `background-position` 或者 `transform-origin` 类似。如果没有指定，**默认为中心点**。
 
 - `<ending-shape>`
   **渐变结束时的形状**。圆形（渐变的形状是一个半径不变的正圆）或椭圆形（轴对称椭圆）。默认值为椭圆。
@@ -502,7 +581,8 @@ radial-gradient(circle at center, red 0, blue, green 100%)
       farthest-corner at 40px 40px,
       #f35 0%,
       #43e 100%
-    )
+    );
   }
+  ```
 
 ### [CSS渐变](https://developer.mozilla.org/zh-CN/docs/Web/CSS/CSS_images/Using_CSS_gradients)

@@ -55,7 +55,7 @@ addEventListener(type, listener, useCapture)
 
 `document.addEventListener()` 方法用于向文档添加事件句柄。
 
-### 使用 passive 改善滚屏性能
+### passive 用法示例
 
 > 将 `passive` 设为 `true` 可以启用性能优化，并可大幅改善应用性能，正如下面这个例子：
 
@@ -84,6 +84,10 @@ window.addEventListener(
   passiveIfSupported
 )
 ```
+
+::: tip 注
+以上是 MDN 的示例，`scroll` 只用来演示 `passive` 选项的写法，并不代表它是最合适的使用对象：`scroll` 事件本身不可取消（`event.cancelable === false`），浏览器滚动时不会等待它，因此给它加 `passive` 没有性能收益。真正受益的是 `touchstart`、`touchmove`、`wheel` 这类**可取消**的输入事件。
+:::
 
 ### `option` 支持的安全检测
 
@@ -114,7 +118,7 @@ try {
 }
 ```
 
-### 示例
+### 示例：添加可被移除的监听器
 
 > 添加一个可被移除的监听器
 
@@ -163,8 +167,9 @@ document.body.addEventListener('touchmove', this.touchMove, { passive: false })
 touchMove (e) {
   e.preventDefault()
   // 自动清理自己，避免内存泄漏
-  this.$once('hook:beforeDestroy', function () {
-    removeEventListener('touchmove', this.touchMove)
+  this.$once('hook:beforeDestroy', () => {
+    // 注册在 document.body 上，移除时也必须指定同一个目标
+    document.body.removeEventListener('touchmove', this.touchMove)
   })
 }
 ```
@@ -177,51 +182,50 @@ touchMove (e) {
 </div>
 ```
 
-如果子元素 p 和父元素 div 都有一个 click 的处理函数，那么哪一个函数会首先被触发呢？
+如果子元素 `p` 和父元素 `div` 都有一个 `click` 的处理函数，那么哪一个函数会首先被触发呢？
 
 为了解决这个问题微软和网景提出了两种几乎完全相反的概念，微软提出了名为事件冒泡(`event bubbling`)的事件流，网景提出另一种事件流名为事件捕获(`event capturing`)。
 
-- 事件冒泡可以理解为把一颗石头投入水中，泡泡会一直从水底冒出水面。也就是说，事件会从最内层的元素开始发生，一直向上传播，直到document对象。因此上面的例子在事件冒泡的概念下发生click事件的顺序应该是：`p -> div -> body -> html -> document`
-- 事件捕获与事件冒泡相反，事件会从最外层开始发生，直到最内层的元素。上面的例子在事件捕获的概念下发生click事件的顺序应该是：`document -> html -> body -> div -> p`
+- 事件冒泡可以理解为把一颗石头投入水中，泡泡会一直从水底冒出水面。也就是说，事件会从最内层的元素开始发生，一直向上传播，直到 `document` 对象。因此上面的例子在事件冒泡的概念下发生click事件的顺序应该是：`p -> div -> body -> html -> document`
+- 事件捕获与事件冒泡相反，事件会从最外层开始发生，直到最内层的元素。上面的例子在事件捕获的概念下发生 `click` 事件的顺序应该是：`document -> html -> body -> div -> p`
 
 ::: tip 注
 对于事件代理来说，在事件捕获或者事件冒泡阶段处理并没有明显的优劣之分，但是由于事件冒泡的事件流模型被所有主流的浏览器兼容，从兼容性角度来说还是建议大家使用事件冒泡模型。
 :::
 
-阻止事件冒泡：
+**事件传播和默认行为是两件独立的事，分开控制：**
 
-- 给子级加 `event.stopPropagation()` 只阻止事件往上冒泡，不阻止事件本身（默认事件）
+- `event.stopPropagation()`：只阻止事件继续向上传播（父级监听器收不到），不阻止同一元素上已注册的其他监听器，也不影响默认行为。`event.stopImmediatePropagation()` 连同一元素上后注册的监听器一起拦掉。
 
 ```js
 const el = document.getElementById('child')
-el.onclick (function (e) {
-  const e = event || window.event
-  event.stopPropagation()
-})
-```
-
-- 在事件处理函数中 `return false` 不仅阻止了事件往上冒泡，而且阻止了事件本身（默认事件）
-
-```js
-el.onclick (function (event) {
-  var e = e || window.event
-  return false
-})
-```
-
-- 让触发事件的元素等于绑定事件的元素，也可以阻止事件冒泡
-
-```js
 el.onclick = function (event) {
-  if (event.target == event.currentTarget) {
-    console.log('child')
-  }
+  event.stopPropagation() // 父级 div 的 click 监听器不再触发
 }
 ```
 
-- 阻止默认事件（即事件本身）
-  1. `event.preventDefault()`
-  2. `return false`
+- `event.preventDefault()`：只阻止**默认行为**（链接跳转、表单提交、勾选复选框、选中文字），**不阻止冒泡**，其他监听器照常执行。
+
+- `return false`：只在 `DOM0` 写法（`el.onclick = fn`、`onclick="return false"`）中等价于 `preventDefault()`，同样不阻止冒泡；`addEventListener` 里返回值会被直接丢弃，写了也没用。只有 `jQuery` 的 `return false` 才同时包含 `stopPropagation()`。
+
+- `event.target === event.currentTarget`：这不是阻止冒泡，而是**判断事件是否发生在自己身上**——`target` 是事件源，`currentTarget` 是绑定监听的元素，子元素冒泡上来时两者不相等。所以它只用来“只响应自身点击”，**冒泡照旧**，上层监听器照样触发。事件委托里要过滤具体子元素，应该用 `event.target.closest(selector)`。
+
+```js
+// 只有点击遮罩本身才关闭，点击弹窗内容（冒泡到遮罩）不关闭
+mask.onclick = function (event) {
+  if (event.target === event.currentTarget) close()
+}
+```
+
+| 写法 | 阻止传播 | 阻止默认行为 | 同元素其他监听器 |
+| --- | --- | --- | --- |
+| `stopPropagation()` | 是 | 否 | 继续执行 |
+| `stopImmediatePropagation()` | 是 | 否 | 被阻止 |
+| `preventDefault()` | 否 | 是 | 继续执行 |
+| `return false`（`DOM0`） | 否 | 是 | 继续执行 |
+| `return false`（`addEventListener`） | 否 | 否（返回值被忽略） | 继续执行 |
+
+“阻止默认事件”是习惯叫法，实际阻止的是**默认行为**，事件本身仍会触发、仍会冒泡；在 `passive: true` 的监听器里调用 `preventDefault()` 会被忽略（见下文）。
 
 ## 移除事件监听器 [EventTarget.removeEventListener()](https://developer.mozilla.org/zh-CN/docs/Web/API/EventTarget/removeEventListener)
 
@@ -251,7 +255,7 @@ removeEventListener(type, listener, useCapture)
   - `capture`: 一个布尔值，指定需要移除的事件监听器函数是否为捕获监听器。如果未指定此参数，默认值为 `false`。
 - `capture`: <Tag :bordered="false" color="cyan">可选</Tag>：一个布尔值，指定需要移除的事件监听器函数是否为捕获监听器。如果未指定此参数，默认值为 `false`。
 
-### 示例
+### 示例：按条件移除监听器
 
 ```js
 const body = document.querySelector('body')
@@ -274,37 +278,34 @@ mouseOverTarget.addEventListener('mouseover', () => {
 
 ## 使用 passive 改善滚屏性能
 
-将 `addEventListener` 的 `passive` 选项设为 `true`，其性能优化的核心原理是：**它通过向浏览器做出一个不可撤销的承诺——“我绝不会调用 `event.preventDefault()` 来阻止事件的默认行为”，从而允许浏览器跳过等待JavaScript执行的步骤，立即启动事件的默认行为（如滚动、触摸）。**
+将 `addEventListener` 的 `passive` 选项设为 `true`，核心原理是：**监听器提前声明“绝不调用 `event.preventDefault()`”，浏览器就不必等 `JavaScript` 表态，可以立刻开始滚动。** 它解除的是主线程对滚动的“否决权”。
 
-这解决了滚动等连续事件中最关键的 **“阻塞”问题**。
+### 🔧 为什么滚动会被 `JavaScript` 拖住
 
-### 🔧 工作原理：从“阻塞等待”到“并行执行”
+`touchstart`、`touchmove`、`wheel` 都是 **可取消 (cancelable)** 的输入事件——“要不要滚动”取决于监听器是否调用 `preventDefault()`，所以浏览器只能：先把事件派发给主线程上的监听器，等 `JavaScript` 执行完看它是否取消，再决定是否滚动。
 
-1. **正常模式（未设置 `passive: true`）**
-    * **浏览器的困境**：当用户开始滚动时，浏览器会触发 `touchmove` 或 `wheel` 事件。但在执行事件的默认行为（实际滚动页面）**之前**，浏览器必须**等待**以确认绑定的事件监听器**是否会调用 `event.preventDefault()`** 来取消滚动。
-    * **造成的后果**：即使你的监听器什么也不做，浏览器也必须花时间检查。对于像滚动这样每秒可能触发数十次的高频事件，这种“等待-检查”的微小延迟累积起来，就会导致滚动的响应变得**卡顿、不跟手**，尤其是在移动端。
+而主线程同时还在跑业务代码、样式计算、布局、绘制，它一忙（长任务），事件派发就要排队，滚动起步被一起推迟，用户感知就是“卡、不跟手”。滚动本身由合成线程执行，但只要还可能等主线程给结论，这段等待就省不掉。
 
-2. **Passive 模式（设置 `passive: true`）**
-    * **开发者的承诺**：当你设置 `{ passive: true }` 时，你等于向浏览器承诺：“我注册的这个监听器永远不会调用 `event.preventDefault()`”。
-    * **浏览器的响应**：浏览器获得这个保证后，就可以完全**信任你**。当事件触发时，它会**立即、同步地**开始执行默认行为（如滚动页面），同时**异步地**去执行你的`JavaScript`事件处理函数。
-    * **关键改变**：滚动行为不再需要等待`JavaScript`。从用户感知上，页面会立刻响应触摸或滚轮操作，变得极其流畅。
+`{ passive: true }` 提前把“不会取消”的结论告诉浏览器，浏览器就能跳过中间这段等待，直接开始滚动。注意监听器**仍然在主线程执行**——`passive` 减少的不是 `JavaScript` 的工作量，而是滚动对 `JavaScript` 结论的等待：监听器里有强制同步布局之类的重活，掉帧依旧存在，只是“能不能滚”不再被主线程卡住。
 
 ### 📈 带来的性能收益
 
-1. **消除滚动卡顿**：这是最直接的收益。移动端的 `touchmove` 事件和桌面的 `wheel` 事件是最大受益者。谷歌的开发者文档曾指出，将这类事件的监听器设置为 `passive`，可以将**滚动性能提升高达20倍**。
-2. **减少主线程压力**：浏览器的主线程需要处理 `JavaScript`、样式计算、布局、绘制等多项任务。`Passive`模式通过避免“滚动等待JS”这种阻塞，解放了主线程，使其能更高效地处理其他任务，提升了应用的整体响应能力。
-3. **符合现代浏览器优化策略**：正因为被动事件监听器的性能优势如此显著，**Chrome、Firefox等现代浏览器从某个版本开始，已经将 `touchstart` 和 `touchmove` 事件的 `passive` 选项默认为 `true`**。如果你在需要调用 `preventDefault()` 的监听器上不显式设置 `{ passive: false }`，在控制台甚至会看到警告。
+1. **消除滚动起步延迟**：移动端 `touchmove` 和桌面 `wheel` 最受益，主线程繁忙时滚动也能及时响应（提升幅度取决于页面与设备，没有固定倍数）。
+2. **主线程繁忙不再连带滚动卡死**：滚动交给合成线程，即使主线程在跑长任务，触摸/滚轮操作也能尽量跟手。
+
+另外两点需要注意：`scroll`、`resize` 本身不可取消（`event.cancelable === false`），加 `passive` 没有收益；反过来，Chrome 56 起把根目标（`window`/`document`/`document.body`）上的 `touchstart`、`touchmove` 默认设为 `passive: true`（Safari、Firefox 后续跟进），Chrome 73 起 `wheel`、`mousewheel` 也同样默认——**这条默认值只作用于注册在根目标上的监听器，普通元素上默认仍是 `passive: false`**。在这类默认被动化的监听器里调用 `preventDefault()` 不会报错，但会被忽略并给出警告。
 
 ### 💡 实践建议与代码示例
 
-* **何时使用 `passive: true`**
-    * 所有**不需要阻止默认滚动**的 `touchstart`、`touchmove`、`wheel` 事件监听器。
-    * 主要用于**滚动性能优化**、**触摸手势分析**（如记录轨迹）等场景。
+- **何时使用 `passive: true`**
+  - 所有**不需要阻止默认滚动**的 `touchstart`、`touchmove`、`wheel` 事件监听器。
+  - 主要用于**滚动性能优化**、**触摸手势分析**（如记录轨迹）等场景。
 
-* **何时必须使用 `passive: false`**
-    * 当你**确实需要**调用 `event.preventDefault()` 时，例如实现一个**自定义的全屏横向画板**（需要阻止页面纵向滚动）。
+- **何时必须使用 `passive: false`**
+  - 当你**确实需要**调用 `event.preventDefault()` 时，例如实现一个**自定义的全屏横向画板**（需要阻止页面纵向滚动）。
+  - 绑定在 `window`/`document`/`document.body` 上的 `touchstart`、`touchmove`、`wheel` 默认就是 `passive: true`，这类监听器想阻止默认行为，**必须显式写 `{ passive: false }`**，否则 `preventDefault()` 会被忽略。
 
-* **代码示例**
+- **代码示例**
 
   ```js
   // ✅ 优化：用于改善滚动性能的监听器，无需阻止滚动
@@ -316,13 +317,13 @@ mouseOverTarget.addEventListener('mouseover', () => {
       // ... 自定义逻辑
   }, { passive: false }) // 必须显式设置为 false
 
-  // ⚠️ 警告：在默认被强制为 passive 的事件上尝试阻止默认行为，会触发控制台错误
-  element.addEventListener('touchmove', function(e) {
-      e.preventDefault() // 这里会报错：Unable to preventDefault inside passive event listener
+  // ⚠️ 警告：根目标上的监听器默认就是 passive: true，不声明就阻止不了默认行为
+  document.body.addEventListener('touchmove', function(e) {
+      e.preventDefault() // 不生效，控制台提示：Unable to preventDefault inside passive event listener
   })
   ```
 
-总结来说，`passive: true` 是前端性能优化中一个“低投入、高回报”的典范。它通过改变浏览器对事件的处理流程，从根本上解决了滚动等连续事件的延迟问题，是构建流畅用户体验的关键技术之一。
+总结来说，`passive: true` 是前端性能优化中一个“低投入、高回报”的典范。它通过解除滚动对 `JavaScript` 结论的同步等待，显著降低了连续输入事件的响应延迟，是构建流畅滚动体验的关键技术之一。
 
 ## 与 requestAnimationFrame 结合优化滚动渲染
 
@@ -341,13 +342,13 @@ element.addEventListener('scroll', () => {
 })
 ```
 
-**风险**：滚动事件触发频率极高（可能一帧内触发多次），若在其中直接进行`DOM`读写，极易引起**布局抖动**（频繁的强制重排），且执行时机与浏览器渲染管线不同步，极易导致掉帧。
+**风险**：持续滚动时 `scroll` 大约每帧触发一次，若每次都在回调里直接算样式、写 `DOM`，等于每帧都要重算一遍；而回调里**先读布局属性、再写样式**并反复交替时，每次读都会强制浏览器立刻重算布局（**布局抖动**），主线程时间被拉长，超出帧预算就掉帧。
 
 ### ✨ rAF 的解决方案：与浏览器渲染周期锁步
 
 <br/>
 
-`rAF` 的设计是浏览器提供的“信号”，它会在**下一次屏幕重绘（通常是每`16.7ms`(60fps)一次）之前**调用你传入的回调函数。这是渲染前进行视觉变更的理想时机。
+`rAF` 的设计是浏览器提供的“信号”，它会在**下一次屏幕重绘（通常每`16.7ms`(60fps)一次）之前**调用你传入的回调函数，这是渲染前进行视觉变更的理想时机。以滚动为例，一帧内各步骤的顺序大致是：**派发 `scroll` 事件 → 执行 `rAF` 回调 → 样式计算 → 布局 → 绘制 → 合成**。所以在 `scroll` 里注册的 `rAF` 会在同一帧的布局、绘制之前执行，不会“晚一帧”。
 
 ### 💡 关键实现模式
 
@@ -355,11 +356,11 @@ element.addEventListener('scroll', () => {
 
 以下是如何在实践中应用这一原理的几种模式：
 
-**1. 基础模式：节流 + rAF**<br/>
-这是最常用、最有效的组合。用 `rAF` 替代 `setTimeout` 或 `_.throttle` 进行节流，**确保滚动处理函数每帧最多执行一次**。
+**1. 基础模式：合并到帧 + rAF**<br/>
+这是最常用、最有效的组合。`rAF` 本身不节流，节流效果来自 `ticking` 标记，**确保滚动处理函数每帧最多执行一次**。它按屏幕刷新率触发（60Hz 约 16.7ms，120Hz 约 8.3ms），不是定时器，需要“至少间隔 N 毫秒”时不能拿它替代 `_.throttle`。
 
 ```js
-let ticking = false // 锁，确保一帧内只注册一次rAF
+let ticking = false // 标记本帧已排队，避免重复注册 rAF
 
 element.addEventListener('scroll', () => {
   if (!ticking) {
@@ -373,8 +374,10 @@ element.addEventListener('scroll', () => {
 })
 ```
 
-**2. 防抖模式：rAF 用于最终状态**<br/>
-适用于滚动结束后需要更新一次的场景（如触发加载更多）。
+注意：回调里若抛异常，`ticking = false` 执行不到，之后滚动会**永久不再更新**（表现为滚动突然没反应），建议把复位放进 `try/finally`。
+
+**2. 合并模式：只保留本帧最后一次**<br/>
+连续滚动时，未执行的旧回调会被取消，只有本帧最后一次生效。**这不是防抖**——只要滚动不停止，它每帧仍会执行一次；要“滚动停止后再执行”（如触发加载更多），得用 `setTimeout` + `clearTimeout` 做真正的防抖。
 
 ```js
 let frameId = null
@@ -383,14 +386,14 @@ element.addEventListener('scroll', () => {
     cancelAnimationFrame(frameId) // 取消未执行的更新
   }
   frameId = requestAnimationFrame(() => {
-    // 只在滚动“喘息”后的下一帧执行
+    // 每帧只执行最后一次
     doHeavyWork()
   })
 })
 ```
 
-**3. 终极优化：虚拟滚动 + rAF**<br/>
-这直接回答了你之前关于白屏的问题。在快速滚动时，将**可见区域计算**和**DOM更新**放在 `rAF` 中执行，可以确保浏览器在渲染前获得最新的视图状态，最大程度减少白屏。
+**3. 典型场景：虚拟滚动 + rAF**<br/>
+虚拟滚动真正解决的是**渲染量**（只渲染可视区，未渲染区用等高占位撑出），`rAF` 只是可选的**合并手段**：一帧内多次 `scroll` 只更新一次，且更新发生在本帧布局、绘制之前，不会出现“滚过去了才渲染出来”的滞后空白。反过来要注意：如果滚动位置是 `JS` 同步写入的（例如接管 `wheel` 后手写 `scrollTop`），就不要再把窗口更新推迟到 `rAF`，否则窗口会落后于滚动位置、反而露出空白。
 
 ```js
 // 结合虚拟滚动的伪代码思路
@@ -412,7 +415,7 @@ const virtualScroll = (scrollTop) => {
 
 1. **不要在 rAF 回调中进行耗时操作**：`rAF` 是渲染前的最后机会，如果在此处进行复杂计算（如大型数组排序、复杂布局查询），会直接延迟渲染，**本末倒置**。应将复杂计算提前或移至 `requestIdleCallback` 或 `Web Worker`。
 2. **分离“读”和“写”**：即使在 `rAF` 中，也应遵循“**先读取所有需要的布局属性，再统一进行写入**”的最佳实践，避免布局抖动。
-3. **配合 CSS `will-change` 或 `transform` 使用**：对需要频繁更新的元素（如跟随滚动的元素），使用 `transform: translate3d(x, y, z)` 可以**开启GPU加速**，让动画由合成器线程处理，完全避开主线程的重排重绘，性能最佳。
+3. **配合 CSS `transform` 使用**：对跟随滚动的元素用 `transform: translate3d(x, y, z)` 做位移 —— `transform` 不触发布局，元素进入合成层后这类改动只需要合成；`will-change: transform` 能让浏览器提前分层，但会额外占用内存，不宜挂在大量元素上。
 
     ```css
     .positioned-element {
@@ -420,48 +423,46 @@ const virtualScroll = (scrollTop) => {
     }
     ```
 
-4. **考虑兼容性与降级**：使用函数包装以确保兼容性。
-
-    ```js
-    const raf = window.requestAnimationFrame || 
-                window.webkitRequestAnimationFrame || 
-                function(cb) { return setTimeout(cb, 16) }
-    ```
+4. **兼容性**：`requestAnimationFrame` 在现代浏览器中已全部支持，不需要 `webkit` 前缀或 `setTimeout` 降级；用 `setTimeout(cb, 16)` 兜底也不会传入帧时间戳，行为并不等价。
 
 ### 🚀 进阶：使用 `requestIdleCallback` 处理非关键任务
 
 <br/>
 
-对于虚拟滚动中**非关键**的任务（如预加载不可见区域的数据、记录日志），可以放在 `requestIdleCallback` 中，在浏览器空闲时执行。
+对于虚拟滚动中**非关键**的任务（如预加载不可见区域的数据、记录日志），可以放在 `requestIdleCallback` 中，等浏览器空闲时执行。回调参数 `deadline` 由浏览器传入：`deadline.timeRemaining()` 是本次空闲期剩余的毫秒数，`deadline.didTimeout` 表示是否因 `timeout` 到期被强制执行。
 
 ```js
-requestIdleCallback((deadline) => {
-  // 如果还有空闲时间，就执行一些低优先级任务
-  if (deadline.timeRemaining() > 0) {
+function doWork(deadline) {
+  // 有预算就做（didTimeout 为 true 时即使剩余 0 也要执行）
+  if (deadline.didTimeout || deadline.timeRemaining() > 0) {
     prefetchData()
+    return
   }
-})
+  // 这次没分到时间：重新排队，不要把任务直接丢掉
+  requestIdleCallback(doWork)
+}
+requestIdleCallback(doWork)
 ```
 
-**总结来说**，`requestAnimationFrame` 是连接滚动事件与浏览器渲染管线的“黄金桥梁”。它通过将`JS`执行与屏幕刷新率同步，从根本上解决了滚动处理中的时序混乱问题。结合 `passive: true` 消除滚动延迟，再通过 **rAF 确保渲染更新在最正确的时机发生**，你就能构建出真正流畅的滚动体验。
+**总结来说**，`rAF` 的价值在于把滚动驱动的计算和 `DOM` 更新对齐到每一帧绘制之前，避免“改了却晚一帧才画出来”的时序错乱；`passive: true` 则让滚动起步不必等 `JavaScript` 结论。前者管“什么时机更新”，后者管“滚动能不能立刻开始”，两者配合才能得到流畅的滚动体验。
 
 ## window.location对象
 
 `Location` 接口表示其链接到的对象的位置（`URL`）。所做的修改反映在与之相关的对象上。 `Document` 和 `Window` 接口都有这样一个链接的 `Location`，分别通过 `Document.location` 和 `Window.location` 访问。
 
-属性 | 描述
--- | --
-`location.href` | 包含整个 `URL` 的一个 [`DOMString`](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/String)
-`location.protocol` | 包含 `URL` 对应协议的一个 `DOMString`，最后有一个":"
-`location.host` | 包含了域名的一个 `DOMString`，可能在该串最后带有一个":"并跟上 `URL` 的端口号
-`location.hostname` | 包含 `URL` 域名的一个 `DOMString`
-`location.port` | 包含端口号的一个 `DOMString`
-`location.pathname` | 包含 `URL` 中路径部分的一个 `DOMString`，开头有一个 /
-`location.search` | 包含 `URL` 参数的一个 `DOMString`，开头有一个“?”
-`location.hash` | 包含块标识符的 `DOMString`，开头有一个 #
-`location.username` | 包含 `URL` 中域名前的用户名的一个 `DOMString`
-`location.password` | 包含 `URL` 域名前的密码的一个 `DOMString`
-`location.origin`<Tag :bordered="false" color="cyan">只读</Tag> | 包含页面来源的域名的标准形式 `DOMString`
+| 属性 | 描述 |
+| --- | --- |
+| `location.href` | 包含整个 `URL` 的一个 [`DOMString`](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/String) |
+| `location.protocol` | 包含 `URL` 对应协议的一个 `DOMString`，最后有一个 `:` |
+| `location.host` | 包含了域名的一个 `DOMString`，可能在该串最后带有一个 `:` 并跟上 `URL` 的端口号 |
+| `location.hostname` | 包含 `URL` 域名的一个 `DOMString` |
+| `location.port` | 包含端口号的一个 `DOMString` |
+| `location.pathname` | 包含 `URL` 中路径部分的一个 `DOMString`，开头有一个 `/` |
+| `location.search` | 包含 `URL` 参数的一个 `DOMString`，开头有一个 `?` |
+| `location.hash` | 包含块标识符的 `DOMString`，开头有一个 `#` |
+| `location.username` | 包含 `URL` 中域名前的用户名的一个 `DOMString` |
+| `location.password` | 包含 `URL` 域名前的密码的一个 `DOMString` |
+| `location.origin`<Tag :bordered="false" color="cyan">只读</Tag> | 包含页面来源的域名的标准形式 `DOMString` |
 
 假设当前网页路由：`http://172.16.200.17:8080/agent`
 
@@ -496,11 +497,11 @@ import { platform } from 'process'
 console.log(`This platform is ${platform}`)
 ```
 
-如果 `Node.js` 是在安卓操作系统上构建的，则也可能返回值 'android'。 但是，Node.js 中的安卓支持是实验的。
+如果 `Node.js` 是在安卓操作系统上构建的，则也可能返回值 'android'。 但是，`Node.js` 中的安卓支持是实验的。
 
-- `process.uptime()` `<number>`：返回当前 Node.js 进程已经运行的秒数。
-返回值包括几分之一秒。 使用 Math.floor() 获得整秒。
-- `process.version` `<string>`：返回包含Node.js版本字符串。
+- `process.uptime()` `<number>`：返回当前 `Node.js` 进程已经运行的秒数。
+返回值包括几分之一秒。 使用`Math.floor()` 获得整秒。
+- `process.version` `<string>`：返回包含 `Node.js` 版本字符串。
 
 ```js
 import { version } from 'process'
@@ -508,9 +509,9 @@ console.log(`Version: ${version}`)
 ```
 
 // Version: v14.8.0
-要获取不带 v 的版本字符串，则使用 `process.versions.node`。
+要获取不带 `v` 的版本字符串，则使用 `process.versions.node`。
 
-- `process.versions` `<Object>`：返回对象，其中列出Node.js的版本字符串及其依赖项。
+- `process.versions` `<Object>`：返回对象，其中列出 `Node.js` 的版本字符串及其依赖项。
 
 ```js
 import { versions } from 'process'
@@ -536,7 +537,20 @@ VUE_APP_API_BASE_URL=''
 ```bash
 VUE_APP_PROXY=http://10.0.0.42:5507
 VUE_APP_PORT=8050
-VUE_APP_CHANNEL=1  // 自定义全局变量，必须以VUE_APP开头
+# 自定义全局变量，必须以 VUE_APP 开头
+VUE_APP_CHANNEL=1
+```
+
+::: tip 注
+`.env` 只是社区约定的文件名（`env` = environment，前导点是隐藏文件惯例），真正决定变量能否被前端读到的是**构建工具的前缀**：Vue CLI 用 `VUE_APP_` + `process.env` 读取，Vite 用 `VITE_` + `import.meta.env` 读取，前缀之外的变量不会进入客户端 bundle。另外变量值一律是**字符串**（`"false"` 不等于 `false`），需要自己转换；`NODE_ENV` 一般由 `--mode` 决定，不必写进 `.env`。
+:::
+
+```js
+// 错：非空字符串都是真值，"false" 也会进 if 分支
+if (import.meta.env.VITE_DEBUG) { }
+
+// 对：与字符串显式比较
+const isDebug = import.meta.env.VITE_DEBUG === 'true'
 ```
 
 ![Alt text](image-3.png)
@@ -551,54 +565,68 @@ VUE_APP_CHANNEL=1  // 自定义全局变量，必须以VUE_APP开头
 </div>
 ```
 
-事件名 | 说明
--- | --
-`onmouseenter` | `onmouseenter` 事件在鼠标指针移动到元素上时触发。<br>只有当鼠标指针进入 div 元素时触发，内部移动不会再次触发。<br>**提示：该事件通常与 `onmouseleave` 事件一同使用, 在鼠标指针移出元素上时触发。**
-`onmouseleave` | `onmouseleave` 事件在鼠标移出元素时触发。<br>**提示：该事件通常与 `onmouseenter` 事件一起使用， 该事件在鼠标移动到元素上时触发。**
-`onmouseover` | `onmouseover` 事件会在鼠标指针移动到指定的元素上时发生。<br>当鼠标指针进入 div 元素时会触发，当指针进入子元素上时也会触发(p 和 span)。
-`onmouseout` | `onmouseout` 事件会在鼠标指针移出指定的对象时发生。父元素进入子元素，或者子元素进入父元素都会触发。
+| 事件名 | 说明 |
+| --- | --- |
+| `onmouseenter` | `onmouseenter` 事件在鼠标指针移动到元素上时触发。<br>只有当鼠标指针进入 `div` 元素时触发，内部移动不会再次触发。<br>**提示：该事件通常与 `onmouseleave` 事件一同使用, 在鼠标指针移出元素上时触发。** |
+| `onmouseleave` | `onmouseleave` 事件在鼠标移出元素时触发。<br>**提示：该事件通常与 `onmouseenter` 事件一起使用， 该事件在鼠标移动到元素上时触发。** |
+| `onmouseover` | `onmouseover` 事件会在鼠标指针移动到指定的元素上时发生。<br>当鼠标指针进入 `div` 元素时会触发，当指针进入子元素上时也会触发(`p` 和 `span`)。 |
+| `onmouseout` | `onmouseout` 事件会在鼠标指针移出指定的对象时发生。父元素进入子元素，或者子元素进入父元素都会触发。 |
 
 ::: tip 提示
 `onmouseenter` 事件类似于 `onmouseover` 事件。 唯一的区别是 `onmouseenter` 事件不支持冒泡 。
 提示: `onmouseleave` 事件类似于 `onmouseout` 事件。 唯一的区别是 `onmouseleave` 事件不支持冒泡 。
 :::
 
-鼠标事件 | 描述
--- | --
-onclick | 当用户点击某个对象时调用的事件句柄
-oncontextmenu | 在用户点击鼠标右键打开上下文菜单时触发
-ondblclick | 当用户双击某个对象时调用的事件句柄
-onmousedown | 鼠标按钮被按下
-onmouseenter | 当鼠标指针移动到元素上时触发
-onmouseleave | 当鼠标指针移出元素时触发
-onmousemove | 鼠标被移动
-onmouseover | 鼠标移到某元素之上
-onmouseout | 鼠标从某元素移开
-onmouseup | 鼠标按键被松开
+| 鼠标事件 | 描述 |
+| --- | --- |
+| onclick | 当用户点击某个对象时调用的事件句柄 |
+| oncontextmenu | 在用户点击鼠标右键打开上下文菜单时触发 |
+| ondblclick | 当用户双击某个对象时调用的事件句柄 |
+| onmousedown | 鼠标按钮被按下 |
+| onmouseenter | 当鼠标指针移动到元素上时触发 |
+| onmouseleave | 当鼠标指针移出元素时触发 |
+| onmousemove | 鼠标被移动 |
+| onmouseover | 鼠标移到某元素之上 |
+| onmouseout | 鼠标从某元素移开 |
+| onmouseup | 鼠标按键被松开 |
 
 ## 简单倒计时 countDown
 
 ```html
-<h1 ref="countdown">{{ countDown('2023-10-01 18:25:00') }}</h1>
+<h1>{{ countdownText }}</h1>
 ```
 
 ```js
-countDown (target) {
-  let timestamp = new Date(target).getTime() - Date.now()
-  var elapseTime = function (timestamp) {
-    var h = parseInt(timestamp / 1000 / 60 / 60)
-    var m = parseInt((timestamp / 1000 - h * 60 * 60) / 60)
-    var s = parseInt(timestamp / 1000 - h * 60 * 60 - m * 60)
-    return `还剩余${h}小时${m}分钟${s}秒`
-  }
-  setInterval(() => {
-    timestamp = timestamp - 1000
-    if (timestamp <= 0) {
-      this.$refs.countdown.innerHTML = '下班了'
-    } else {
-      this.$refs.countdown.innerHTML = elapseTime(timestamp)
+export default {
+  data() {
+    return {
+      countdownText: '',
+      timer: null
     }
-  }, 1000)
+  },
+  mounted() {
+    // 只在挂载时启动一次，避免模板每次重渲染都新建定时器
+    this.startCountDown('2023-10-01 18:25:00')
+  },
+  beforeDestroy() {
+    // Vue 3 中对应 beforeUnmount
+    clearInterval(this.timer)
+  },
+  methods: {
+    startCountDown(target) {
+      let timestamp = new Date(target).getTime() - Date.now()
+      const format = (ms) => {
+        const h = Math.floor(ms / 1000 / 60 / 60)
+        const m = Math.floor((ms / 1000 - h * 60 * 60) / 60)
+        const s = Math.floor(ms / 1000 - h * 60 * 60 - m * 60)
+        return `还剩余${h}小时${m}分钟${s}秒`
+      }
+      this.timer = setInterval(() => {
+        timestamp -= 1000
+        this.countdownText = timestamp <= 0 ? '下班了' : format(timestamp)
+      }, 1000)
+    }
+  }
 }
 ```
 
@@ -631,9 +659,25 @@ countDown (target) {
 
     ![Alt text](image-5.png)
 
-## js中 `href` 属性中变量连接符需要使用 `&amp;`
+## `&` 在 HTML 中需要写成 `&amp;`
+
+原因：在 HTML 里 `&` 是**字符引用（实体）的起始符**，`&amp;`、`&lt;`、`&nbsp;` 都由它引导。解析器遇到 `&` 就会尝试匹配一个实体，所以属性值里的 `&` 要转义成 `&amp;`，否则 `URL` 里的参数可能被“吃掉”：
+
+```html
+<!-- 源码里的 &amp; 解析后才是 &，属性值最终为 ?type=0&tab=-1 -->
+<a href="/user/login?type=0&amp;tab=-1">登录</a>
+
+<!-- 危险：&copy 是 © 的实体（HTML5 允许省略分号），参数会被吞掉 -->
+<a href="/list?page=1&copy=2">列表</a>
+<!-- 实际解析成 /list?page=1©=2 -->
+```
+
+同样一个 `&`，写在 `JS` 字符串里就是普通字符——`JS` 只认 `\` 转义，没有实体解析，拼 `URL`、传给 `router.push` 都原样保留：
 
 ```js
-href = '/user/login?type=0&amp;tab=-1'
+// 不需要转义；若写成 &amp;，反而会拼出带 &amp; 的错误 URL
+const href = '/user/login?type=0&tab=-1'
 this.$router.push('/register?type=0&tab=-1')
 ```
+
+判断依据就一条：**这段文本最终交给 HTML 解析器，就按 HTML 规则转义**。所以 `innerHTML`、`v-html` 里拼的字符串仍要写 `&amp;`，而 `JS` 变量、路由参数不需要。

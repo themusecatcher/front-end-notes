@@ -153,7 +153,7 @@ type PartialUser = {
 
 ```ts
 type Partial<T> = {
-  [P in keyof T]?: T[P] | undefined
+  [P in keyof T]?: T[P]
 }
 ```
 
@@ -890,4 +890,3 @@ const tree: NestedRecord<string, number> = {
 - `Record<K, T>` 是构建**键类型明确**且**值类型统一**的对象类型的首选工具。
 - 强制完整性检查的特性，使其在需要严格约束键集合的场景中非常有用。
 - 与枚举、联合类型结合使用时，能极大提升代码的类型安全性和可维护性。
-

@@ -252,6 +252,10 @@ export default defineConfig({
             {
               text: 'No.20',
               link: '/javascript/notes/No.20'
+            },
+            {
+              text: 'No.21',
+              link: '/javascript/notes/No.21'
             }
           ]
         }
@@ -467,7 +471,7 @@ export default defineConfig({
           items: [
             {
               text: '开始',
-              link: '/plugins/started'
+              link: '/mobile/started'
             }
           ]
         },
@@ -594,6 +598,26 @@ export default defineConfig({
             {
               text: 'No.4',
               link: '/http/notes/No.4'
+            },
+            {
+              text: 'No.5',
+              link: '/http/notes/No.5'
+            },
+            {
+              text: 'No.6',
+              link: '/http/notes/No.6'
+            },
+            {
+              text: 'No.7',
+              link: '/http/notes/No.7'
+            },
+            {
+              text: 'No.8',
+              link: '/http/notes/No.8'
+            },
+            {
+              text: 'No.9',
+              link: '/http/notes/No.9'
             }
           ]
         }

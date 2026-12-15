@@ -27,15 +27,16 @@ arguments[1] = 'new value'
 `arguments` 对象不是一个 `Array`。它类似于 `Array`，但除了 `length` 属性和索引元素之外没有任何 `Array` 属性。例如，它没有 `pop` 方法。但是它可以被转换为一个真正的 `Array`：
 
 ```js
-// 将 arguments 对象转换为真正的 Array
-var args = Array.prototype.slice.call(arguments)
-// 或
-var args = [].slice.call(arguments);
+// 旧写法（ES5 时代常用，现在也能用）：把 arguments 转成真正的数组
+const args = Array.prototype.slice.call(arguments)
+// 等价的写法
+const args2 = [].slice.call(arguments)
+```
 
-// ES2015
+```js
+// ES2015+：任选其一
 const args = Array.from(arguments)
-// 或
-const args = [...arguments] // 扩展运算符
+const args2 = [...arguments] // 扩展运算符
 ```
 
 ### 剩余参数 `...args`

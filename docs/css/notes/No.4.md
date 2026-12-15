@@ -151,9 +151,8 @@
   right: 0;
   bottom: 0;
   left: 0;
-  margin: 0 auto; /* 水平居中 */
-  margin: auto 0; /* 垂直居中 */
-  margin: auto; /* 水平垂直居中 */
+  /* 四方向归零后，margin: auto 会把剩余空间均分到左右、上下，实现水平垂直居中 */
+  margin: auto;
 }
 ```
 

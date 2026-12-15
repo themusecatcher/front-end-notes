@@ -298,8 +298,7 @@ const props = defineProps({
   "lint-staged": {
     "*.{js,ts,vue}": [
       "eslint --fix",    // 自动修复 ESLint 错误
-      "prettier --write", // 格式化代码
-      "git add"          // 重新加入暂存区
+      "prettier --write" // 格式化代码（lint-staged v10+ 会自动把改动重新加入暂存区，无需手动 git add）
     ]
   },
   "devDependencies": {
@@ -309,7 +308,7 @@ const props = defineProps({
 }
 ```
 
-**注**：需通过命令 `npx husky add .husky/pre-commit "npm run lint-staged"` 绑定钩子。
+**注**：husky v9 已移除 `husky add` 命令，改用 `npx husky init` 初始化后，直接编辑 `.husky/pre-commit` 文件，内容为 `npm run lint-staged`。
 
 ### ✅ **5. 核心优势**
 

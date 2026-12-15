@@ -213,7 +213,7 @@ parentElement.insertBefore(newElement, theFirstChild)
 - [`Element.insertAdjacentText()`](https://developer.mozilla.org/zh-CN/docs/Web/API/Element/insertAdjacentText)
 
   `insertAdjacentText()` 方法将一个给定的文本节点插入在相对于被调用的元素给定的位置。
-  句法：element.insertAdjacentText(position, element);
+  语法：element.insertAdjacentText(position, text);
 
 - [`Element.insertAdjacentElement()`](https://developer.mozilla.org/zh-CN/docs/Web/API/Element/insertAdjacentElement)
 
@@ -328,7 +328,7 @@ HTML 5 中指定不执行由 innerHTML 插入的 `<script>` 标签。
 
 ## [element.outerHTML](https://developer.mozilla.org/zh-CN/docs/Web/API/Element/outerHTML)
 
-`element` `DOM` 接口的 `outerHTML` 属性获**取描述元素（包括其后代）的序列化 HTML 片段**。它**也可以设置为用从给定字符串解析的节点替换元素**。
+`element` `DOM` 接口的 `outerHTML` 属性获取**描述元素（包括其后代）的序列化 HTML 片段**。它**也可以设置为用从给定字符串解析的节点替换元素**。
 
 要仅获取元素内容的 `HTML` 表示形式或替换元素的内容，请使用 `innerHTML` 属性
 
@@ -359,15 +359,15 @@ HTML 5 中指定不执行由 innerHTML 插入的 `<script>` 标签。
 </div>
 */
 const div = document.getElementById('div')
-console.log(div.outerHTML) // '<div id="d"><p>Content</p><p>Further Elaborated</p></div>'
+console.log(div.outerHTML) // '<div id="div"><p>Content</p><p>Further Elaborated</p></div>'
 ```
 
 ## JS表单页监听浏览器返回按键
 
 > 拦截并提示用户，点击确定执行返回，点击取消阻止返回
 
-https://juejin.cn/post/7149236595944587277
-https://juejin.cn/post/6844904183121117192
+https://juejin.cn/post/7149236595944587277<br/>
+https://juejin.cn/post/6844904183121117192<br/>
 https://developer.mozilla.org/zh-CN/docs/Web/API/Window/popstate_event
 
 ::: tip

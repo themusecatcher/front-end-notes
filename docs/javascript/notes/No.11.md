@@ -8,6 +8,19 @@
 对于 `WeakSet` 和 `WeakMap`，垃圾回收机制不考虑其弱引用，但垃圾回收的时机是不可预测的，所以如果打印或遍历，则可能会出现结果不一致的情况。这也是为什么它们均没有 `size` 和 `forEach` 属性（即不可枚举、无法遍历）的原因。
 :::
 
+### 综合对比
+
+| 集合 | 存储形式 | 键 / 成员限制 | 引用强度 | 可迭代 | `size` / `clear()` | 典型用途 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `Set` | 值集合（唯一） | 任意值（含原始值） | 强引用 | ✅ | ✅ / ✅ | 数组去重、集合运算 |
+| `WeakSet` | 值集合（唯一） | 对象 / 非注册 Symbol | 弱引用（仅成员对象） | ❌ | ❌ / ❌ | 给对象打标记、DOM 禁用表 |
+| `Map` | 键值对 | 键为任意值（含原始值） | 强引用（键和值） | ✅ | ✅ / ✅ | 字典、有序映射、缓存 |
+| `WeakMap` | 键值对 | 键为对象 / 非注册 Symbol | 弱引用（仅键，值是强引用） | ❌ | ❌ / ❌ | 给对象附加元数据、私有数据 |
+
+::: tip 一句话记忆
+`Weak` 前缀 = **弱引用 + 不可迭代 + 无 `size`**；`Map`/`Set` = **强引用 + 可迭代 + 有 `size`**。注意 `WeakMap` 弱化的是**键**，值依然是强引用——键被回收后，整个键值对才随之消失。
+:::
+
 `WeakSet` 结构与 `Set` 类似，也是不重复的值的集合，具备:
 
 - `WeakSet.prototype.add(value)` ：向 `WeakSet` 实例添加一个新成员。
@@ -16,7 +29,7 @@
 
 `WeakSet` 与 `Set` 有两个区别（也没有`size`和`forEach`属性）：
 
-- `WeakSet` 的**成员只能是对象和 Symbol 值**，而**不能是其他类型的值**
+- `WeakSet` 的**成员只能是对象和非注册的 Symbol 值**（`Symbol.for()` 创建的注册 Symbol 不行），而**不能是其他类型的值**
 - `WeakSet` 中的**对象都是弱引用**，即**垃圾回收机制不考虑 WeakSet 对该对象的引用**，也就是说，如果其他对象都不再引用该对象，那么垃圾回收机制会自动回收该对象所占用的内存，不考虑该对象还存在于 `WeakSet` 之中。
 
 由于 `WeakSet` 内部有多少个成员，取决于垃圾回收机制有没有运行，运行前后很可能成员个数是不一样的，而垃圾回收机制何时运行是不可预测的，因此，**ES6规定 WeakSet 和 WeakMap 不可遍历**。
@@ -50,7 +63,7 @@ disabledElements.add(loginButton)
 
 `WeakMap`与`Map`有两个区别（也没有`size`、`forEach`和`clear`属性）：
 
-- `WeakMap`**只接受对象和 Symbol 值作为键名**（`null`除外，`null`是对象但不能作为键名），不接受其他类型的值作为键名
+- `WeakMap`**只接受对象和非注册的 Symbol 作为键名**（`null` 是原始值，`typeof null === 'object'` 只是历史遗留，不能作为键名；`Symbol.for()` 创建的注册 Symbol 也不行），其他类型的值同样不接受
   
   ```js
   const map = new WeakMap()
@@ -68,7 +81,7 @@ disabledElements.add(loginButton)
 ```js
 const e1 = document.getElementById('foo')
 const e2 = document.getElementById('bar')
-const arr = [
+let arr = [
   [e1, 'foo 元素'],
   [e2, 'bar 元素']
 ]
@@ -81,7 +94,7 @@ arr = null
 // WeakMap 保存的这个键值对，也会自动消失。
 const wm = new WeakMap()
 const el = document.getElementById('foo')
-map.set(el, 'foo元素') // 这样当el被移除时，就会自动释放占用的内存
+wm.set(el, 'foo元素') // 这样当el被移除时，就会自动释放占用的内存
 wm.get(el) // 'foo元素'
 ```
 
@@ -158,7 +171,7 @@ socket.addEventListener('message', function (event) {
 
 - `CommonJS` 模块输出的是一个**值的拷贝**，`ES6` 模块输出的是**值的引用**。
   - `CommonJS` 模块输出的是值的拷贝，也就是说，一旦输出一个值，模块内部的变化就影响不到这个值。
-  - `ES6` 模块的运行机制与 `CommonJS` 不一样。**JS 引擎对脚本静态分析的时候，遇到模块加载命令import，就会生成一个只读引用**。等到脚本真正执行时，再根据这个只读引用，到被加载的那个模块里面去取值。换句话说，`ES6` 的import有点像 Unix 系统的“符号连接”，**原始值变了，import加载的值也会跟着变**。因此，`ES6` 模块是动态引用，并且不会缓存值，模块里面的变量绑定其所在的模块。
+  - `ES6` 模块的运行机制与 `CommonJS` 不一样。**JS 引擎对脚本静态分析的时候，遇到模块加载命令import，就会生成一个只读引用**。等到脚本真正执行时，再根据这个只读引用，到被加载的那个模块里面去取值。换句话说，`ES6` 的 `import` 有点像 Unix 系统的“符号连接”，**原始值变了，import加载的值也会跟着变**。因此，`ES6` 模块是动态引用，并且不会缓存值，模块里面的变量绑定其所在的模块。
 - `CommonJS` 模块是**运行时**加载，`ES6` 模块是**编译时**输出接口。
   - `CommonJS` 加载的是一个对象（即`module.exports`属性），该对象只有在脚本运行完才会生成。而 `ES6` 模块不是对象，它的对外接口只是一种静态定义，在代码静态解析阶段就会生成。
 - `CommonJS` 模块的`require()`是**同步加载**模块，`ES6` 模块的`import`命令是**异步加载**，有一个独立的模块依赖的解析阶段。
@@ -173,7 +186,7 @@ socket.addEventListener('message', function (event) {
 
 <br/>
 
-它们采用不同的加载方案。从 Node.js v13.2 版本开始，Node.js 已经默认打开了 ES6 模块支持。
+它们采用不同的加载方案。从 `Node.js v13.2` 版本开始，`Node.js` 已经默认打开了 `ES6` 模块支持。
 
 <br/>
 
@@ -235,7 +248,57 @@ console.log(eval('2 + 2') === eval(new String('2 + 2')))
 此外，现代 `JavaScript` 解释器将 `JavaScript` 转换为机器代码。这意味着任何变量命名的概念都会被删除。因此，任意一个 `eval` 的使用都会强制浏览器进行冗长的变量名称查找，以确定变量在机器代码中的位置并设置其值。另外，新内容将会通过 `eval()` 引进给变量，比如更改该变量的类型，因此会强制浏览器重新执行所有已经生成的机器代码以进行补偿。但是（谢天谢地）存在一个非常好的 `eval` 替代方法：只需使用 window.Function。
 这有个例子方便你了解如何将eval()的使用转变为Function()。
 
-## [window.open()](https://developer.mozilla.org/zh-CN/docs/Web/API/Window/open) 微信扫码弹窗
+`Function` 构造函数同样接收字符串并编译执行，区别在于它**返回一个函数**，需要显式 `return` 才能拿到结果：
+
+```js
+// eval：直接求值，返回值就是表达式的结果
+console.log(eval('1 + 2 + 3'))
+// Expected output: 6
+
+// Function：先创建函数，再调用，函数体要自己写 return
+const fn = Function('return 1 + 2 + 3')
+console.log(fn())
+// Expected output: 6
+```
+
+两者的关键在于**作用域**：`eval` 在调用它的位置执行，能读到局部变量；`Function` 创建的函数始终运行在全局作用域，读不到调用者的局部变量，所以被注入的代码拿不到敏感数据：
+
+```js
+function scopeTest() {
+  const local = '局部变量'
+  console.log(eval('local'))
+  // Expected output: 局部变量 —— eval 能访问
+
+  console.log(Function('return typeof local')())
+  // Expected output: undefined —— Function 看不到，local 不是全局变量
+}
+```
+
+典型场景是用它解析不严格的 JSON 字符串（例如 key 不带引号、值用单引号）：
+
+```js
+// 用 eval 实现
+function looseJsonParseWithEval(obj) {
+  return eval(`(${obj})`)
+}
+
+// 用 Function 实现，不接触调用者作用域
+function looseJsonParseWithFunction(obj) {
+  return Function(`"use strict"; return (${obj})`)()
+}
+
+const looseJson = "{ a: 1, b: 'str' }"
+console.log(looseJsonParseWithEval(looseJson))
+// Expected output: { a: 1, b: 'str' }
+console.log(looseJsonParseWithFunction(looseJson))
+// Expected output: { a: 1, b: 'str' }
+```
+
+::: tip 注意
+标准 `JSON` 请优先使用 `JSON.parse()`。上面两种写法只用于处理非严格 JSON 这类 `JSON.parse()` 解析失败的场景，且入参必须是可信内容，否则 `Function` 同样会执行恶意代码。
+:::
+
+## [window.open()](https://developer.mozilla.org/zh-CN/docs/Web/API/Window/open)
 
 `Window` 接口的 `open()` 方法，是用**指定的名称将指定的资源加载到新的或已存在的浏览上下文（标签、窗口或 iframe）中**。
 

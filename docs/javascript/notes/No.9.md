@@ -21,7 +21,7 @@ void Element.append((Node or DOMString)...nodes)
 
 ### 参数
 
-- `nodes`：一组要插入的 Node 或 DOMString 对象。
+- `nodes`：一组要插入的 `Node` 或 `DOMString` 对象。
 
 ### 示例
 
@@ -100,43 +100,43 @@ text.width // 16;
 
 - `TextMetrics.actualBoundingBoxLeft` <Tag :bordered="false" color="cyan">只读</Tag>
 
-  `double` 类型，平行于基线，从CanvasRenderingContext2D.textAlign 属性确定的对齐点到文本矩形边界左侧的距离，使用 CSS 像素计算；正值表示文本矩形边界左侧在该对齐点的左侧。
+  `double` 类型，平行于基线，从 CanvasRenderingContext2D.textAlign 属性确定的对齐点到文本矩形边界左侧的距离，使用 CSS 像素计算；正值表示文本矩形边界左侧在该对齐点的左侧。
 
 - `TextMetrics.actualBoundingBoxRight` <Tag :bordered="false" color="cyan">只读</Tag>
 
-  `double` 类型，平行于基线，从CanvasRenderingContext2D.textAlign 属性确定的对齐点到文本矩形边界右侧的距离，使用 CSS 像素计算。
+  `double` 类型，平行于基线，从 CanvasRenderingContext2D.textAlign 属性确定的对齐点到文本矩形边界右侧的距离，使用 CSS 像素计算。
 
 - `TextMetrics.fontBoundingBoxAscent` <Tag :bordered="false" color="cyan">只读</Tag>
 
-  `double` 类型，从CanvasRenderingContext2D.textBaseline 属性标明的水平线到渲染文本的所有字体的矩形最高边界顶部的距离，使用 CSS 像素计算。
+  `double` 类型，从 CanvasRenderingContext2D.textBaseline 属性标明的水平线到渲染文本的所有字体的矩形最高边界顶部的距离，使用 CSS 像素计算。
 
 - `TextMetrics.fontBoundingBoxDescent` <Tag :bordered="false" color="cyan">只读</Tag>
 
-  `double` 类型，从CanvasRenderingContext2D.textBaseline 属性标明的水平线到渲染文本的所有字体的矩形边界最底部的距离，使用 CSS 像素计算。
+  `double` 类型，从 CanvasRenderingContext2D.textBaseline 属性标明的水平线到渲染文本的所有字体的矩形边界最底部的距离，使用 CSS 像素计算。
 
 - `TextMetrics.actualBoundingBoxAscent` <Tag :bordered="false" color="cyan">只读</Tag>
 
-  `double` 类型，从CanvasRenderingContext2D.textBaseline 属性标明的水平线到渲染文本的矩形边界顶部的距离，使用 CSS 像素计算。
+  `double` 类型，从 CanvasRenderingContext2D.textBaseline 属性标明的水平线到渲染文本的矩形边界顶部的距离，使用 CSS 像素计算。
 
 - `TextMetrics.actualBoundingBoxDescent` <Tag :bordered="false" color="cyan">只读</Tag>
 
-  `double` 类型，从CanvasRenderingContext2D.textBaseline 属性标明的水平线到渲染文本的矩形边界底部的距离，使用 CSS 像素计算。
+  `double` 类型，从 CanvasRenderingContext2D.textBaseline 属性标明的水平线到渲染文本的矩形边界底部的距离，使用 CSS 像素计算。
 
 - `TextMetrics.emHeightAscent` <Tag :bordered="false" color="cyan">只读</Tag>
 
-  `double` 类型，从CanvasRenderingContext2D.textBaseline 属性标明的水平线到线框中 em 方块顶部的距离，使用 CSS 像素计算。
+  `double` 类型，从 CanvasRenderingContext2D.textBaseline 属性标明的水平线到线框中 em 方块顶部的距离，使用 CSS 像素计算。
 
 - `TextMetrics.emHeightDescent` <Tag :bordered="false" color="cyan">只读</Tag>
 
-  `double` 类型，从CanvasRenderingContext2D.textBaseline 属性标明的水平线到线框中 em 方块底部的距离，使用 CSS 像素计算。
+  `double` 类型，从 CanvasRenderingContext2D.textBaseline 属性标明的水平线到线框中 em 方块底部的距离，使用 CSS 像素计算。
 
 - `TextMetrics.hangingBaseline` <Tag :bordered="false" color="cyan">只读</Tag>
 
-  `double` 类型，从CanvasRenderingContext2D.textBaseline 属性标明的水平线到线框的 hanging 基线的距离，使用 CSS 像素计算。
+  `double` 类型，从 CanvasRenderingContext2D.textBaseline 属性标明的水平线到线框的 hanging 基线的距离，使用 CSS 像素计算。
 
 - `TextMetrics.alphabeticBaseline` <Tag :bordered="false" color="cyan">只读</Tag>
 
-  `double` 类型，从CanvasRenderingContext2D.textBaseline 属性标明的水平线到线框的 alphabetic 基线的距离，使用 CSS 像素计算。
+  `double` 类型，从 CanvasRenderingContext2D.textBaseline 属性标明的水平线到线框的 alphabetic 基线的距离，使用 CSS 像素计算。
 
 - `TextMetrics.ideographicBaseline` <Tag :bordered="false" color="cyan">只读</Tag>
 
@@ -194,12 +194,12 @@ fillText(text, x, y, maxWidth)
 
 ### 示例
 
-绘制填充文本，这段代码使用 fillText() 方法绘制了“Hello World”字符串。
+绘制填充文本，这段代码使用 `fillText()` 方法绘制了“Hello World”字符串。
 
-这段代码获取 `<canvas>` 的引用，然后获取其 2D 图形上下文的引用。
+这段代码获取 `<canvas>` 的引用，然后获取其 `2D` 图形上下文的引用。
 有了这些，我们将 `font` 设置为 `50` 像素高的“衬线体”（用户默认的衬线字体），然后调用 `fillText()` 从坐标 `(50, 90)` 开始绘制文本“Hello world”。
 
-首先，我们需要一个画布来绘图。这段代码将创建一个宽 400 像素，宽 150 像素的背景。
+首先，我们需要一个画布来绘图。这段代码将创建一个宽 400 像素、高 150 像素的画布。
 
 ```html
 <canvas id="canvas" width="400" height="150"></canvas>
@@ -286,9 +286,9 @@ drawImage(image, sx, sy, sWidth, sHeight, dx, dy, dWidth, dHeight)
 
 - `sHeight`<Tag :bordered="false" color="cyan">可选</Tag>：需要绘制到目标上下文中的，`image` 的矩形（裁剪）选择框的高度。使用负值将翻转这个图像。
 
-- `dx`<Tag :bordered="false" color="cyan">可选</Tag>：`image` 的左上角在目标画布上 `X` 轴坐标。
+- `dx`：`image` 的左上角在目标画布上 `X` 轴坐标（必需）。
 
-- `dy`<Tag :bordered="false" color="cyan">可选</Tag>：`image` 的左上角在目标画布上 `Y` 轴坐标。
+- `dy`：`image` 的左上角在目标画布上 `Y` 轴坐标（必需）。
 
 - `dWidth`<Tag :bordered="false" color="cyan">可选</Tag>：`image` 在目标画布上绘制的宽度。允许对绘制的 `image` 进行缩放。如果不说明，在绘制时 `image` 宽度不会缩放。注意，这个参数不包含在 `3` 参数语法中。
 
@@ -316,9 +316,16 @@ const canvas = document.getElementById("canvas")
 const ctx = canvas.getContext("2d")
 const image = document.getElementById("source")
 
-image.addEventListener("load", (e) => {
+const draw = () => {
   ctx.drawImage(image, 33, 71, 104, 124, 21, 20, 87, 104)
-})
+}
+
+// 图片可能已在缓存中，load 不会再触发，先判断 complete
+if (image.complete) {
+  draw()
+} else {
+  image.addEventListener("load", draw, { once: true })
+}
 ```
 
 ## [HTMLCanvasElement.getContext()](https://developer.mozilla.org/zh-CN/docs/Web/API/HTMLCanvasElement/getContext)
@@ -340,7 +347,7 @@ var ctx = canvas.getContext(contextType, contextAttributes)
   是一个指示使用何种上下文的 `DOMString` 。可能的值是：
   - `"2d"`, 建立一个 `CanvasRenderingContext2D` 二维渲染上下文。
   - `"webgl"` (或"experimental-webgl") 这将创建一个 WebGLRenderingContext 三维渲染上下文对象。只在实现WebGL 版本 1(OpenGL ES 2.0) 的浏览器上可用。
-  - `"webgl2"` (或 "experimental-webgl2") 这将创建一个 WebGL2RenderingContext 三维渲染上下文对象。只在实现 WebGL 版本 2 (OpenGL ES 3.0) 的浏览器上可用。实验性
+  - `"webgl2"`（旧别名 `"experimental-webgl2"`）创建一个 `WebGL2RenderingContext` 三维渲染上下文，对应 WebGL 2（OpenGL ES 3.0），目前已是正式标准
   "bitmaprenderer" 这将创建一个只提供将 canvas 内容替换为指定ImageBitmap功能的ImageBitmapRenderingContext 。
 
 ### 示例

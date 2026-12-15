@@ -2,9 +2,9 @@
 
 <BackTop />
 
-## 非CJK脚本的换行规则 <Tag :bordered="false" color="magenta">长字母和数字</Tag>
+## 非`CJK`脚本的换行规则 <Tag :bordered="false" color="magenta">长字母和数字</Tag>
 
-*CJK脚本是中国，日本和韩国（"中日韩"）脚本*
+*`CJK`脚本是中国，日本和韩国（"中日韩"）脚本*
 
 - `word-wrap` 已更名为 `overflow-wrap`，属性：允许长的内容可以自动换行。应用于行级元素，用来设置浏览器是否应该在一个本来不能断开的字符串中插入换行符，以防止文本溢出其行向盒。
 - `word-break`<Tag :bordered="false" color="cyan">推荐</Tag> 属性：指定非CJK脚本的换行规则。
@@ -50,11 +50,11 @@
 
 - 使用 `display: flex; flex-shrink: 0;` <Tag :bordered="false" color="cyan">推荐</Tag>
 
-*`flex-shrink` 属性指定了 flex 元素的收缩规则。flex 元素仅在默认宽度之和大于容器的时候才会发生收缩，其收缩的大小是依据 `flex-shrink` 的值。*
+*`flex-shrink` 属性指定了 `flex` 元素的收缩规则。`flex` 元素仅在默认宽度之和大于容器的时候才会发生收缩，其收缩的大小是依据 `flex-shrink` 的值。*
 
-*如果所有项目的 `flex-shrink` 属性都为1，当空间不足时，都将等比例缩小*
+*如果所有项目的 `flex-shrink` 属性都为 `1`，当空间不足时，都将等比例缩小*
 
-*如果一个项目的 `flex-shrink` 属性为0，其他项目都为1，则空间不足时，前者不缩小。*
+*如果一个项目的 `flex-shrink` 属性为 `0`，其他项目都为 `1`，则空间不足时，前者不缩小。*
 
 ```less
 .m-ques {
@@ -96,6 +96,8 @@
   display: inline-block;
   height: 0;
   width: 0;
+  // 等边三角形边长 = 左右 border 之和 = 100px，高 = 100 × √3 / 2 = 50 × √3 ≈ 86.6px
+  // sqrt() 属于较新的 CSS 数学函数，兼容性要求高时可直接写 86.6px
   border-bottom: calc(50px * sqrt(3)) solid @themeColor;
   border-left: 50px solid transparent;
   border-right: 50px solid transparent;
@@ -108,12 +110,12 @@
 
 - 运算符前后都需要保留一个空格，例如：`width: calc(100% - 10px);`
 - 任何长度值都可以使用 `calc()` 函数进行计算；
-- `calc()` 函数支持 "+", "-", "*", "/" 运算；
+- `calc()` 传统上只可靠支持 `+` 与 `-` 运算；`*`、`/` 以及 `sqrt()`、`pow()` 等数学函数属于 CSS Values 4 的新增能力，需要较新的浏览器，老版本会直接丢弃整条声明；
 - `calc()` 函数使用标准的数学运算优先级规则；
 
 ## CSS3 filter（滤镜）属性
 
-*filter 属性定义了元素(通常是`<img>`)的可视效果(例如：模糊与饱和度)*
+*`filter` 属性定义了元素(通常是`<img>`)的可视效果(例如：模糊与饱和度)*
 
 ```html
 <img src="pineapple.jpg" alt="Pineapple" width="300" height="300"/>
@@ -213,11 +215,11 @@ img {
 
 *语法格式如下：writing-mode: horizontal-tb | vertical-rl | vertical-lr | sideways-rl | sideways-lr*
 
-- `horizontal-tb`：水平方向自上而下的书写方式。即 `left-right-top-bottom`
-- `vertical-rl`：垂直方向自右而左的书写方式。即 `top-bottom-right-left`
-- `vertical-lr`：垂直方向内内容从上到下，水平方向从左到右
-- `sideways-rl`：内容垂直方向从上到下排列
-- `sideways-lr`：内容垂直方向从下到上排列
+- `horizontal-tb`：水平方向，行内内容从左到右、块方向自上而下（left-right / top-bottom）
+- `vertical-rl`：垂直方向，行内内容自上而下、块方向自右向左（top-bottom / right-left），列从右往左排
+- `vertical-lr`：垂直方向，行内内容自上而下、块方向自左向右（top-bottom / left-right），列从左往右排
+- `sideways-rl`：行内内容从上到下排列，且字形整体向右旋转 90°（兼容性较差，主流浏览器支持有限）
+- `sideways-lr`：行内内容从上到下排列，且字形整体向左旋转 90°（兼容性较差，主流浏览器支持有限）
 
 ## 文本溢出显示省略号
 
@@ -266,7 +268,7 @@ img {
 
   ```css
   .m-main-area {
-  `--themeColor: #3A79EE;
+    --themeColor: #3A79EE;
   }
   ```
 
@@ -317,7 +319,7 @@ img {
 
   ```sass
   .m-theme {
-    background: var($themeColor);
+    background: $themeColor;
   }
   ```
   

@@ -41,7 +41,7 @@ mounted () {
 
 ### 异步更新队列
 
-- `Vue` 在更新 `DOM` 时是异步执行的。只要侦听到数据变化，`Vue` 将开启一个队列，并缓冲在同一事件循环中发生的所有数据变更。如果同一个 `watcher` 被多次触发，只会被推入到队列中一次。这种在缓冲时去除重复数据对于避免不必要的计算和 `DOM` 操作是非常重要的。然后，在下一个的事件循环“tick”中，`Vue` 刷新队列并执行实际 (已去重的) 工作。`Vue` 在内部对异步队列尝试使用原生的 `Promise.then``、MutationObserver` 和 `setImmediate，如果执行环境不支持，则会采用` `setTimeout(fn, 0)` 代替。
+- `Vue` 在更新 `DOM` 时是异步执行的。只要侦听到数据变化，`Vue` 将开启一个队列，并缓冲在同一事件循环中发生的所有数据变更。如果同一个 `watcher` 被多次触发，只会被推入到队列中一次。这种在缓冲时去除重复数据对于避免不必要的计算和 `DOM` 操作是非常重要的。然后，在下一个的事件循环“tick”中，`Vue` 刷新队列并执行实际 (已去重的) 工作。`Vue` 在内部对异步队列尝试使用原生的 `Promise.then`、`MutationObserver` 和 `setImmediate`，如果执行环境不支持，则会采用 `setTimeout(fn, 0)` 代替。
 - 例如，当你设置 `vm.someData = 'new value'`，该组件不会立即重新渲染。当刷新队列时，组件会在下一个事件循环“tick”中更新。多数情况我们不需要关心这个过程，但是如果你想基于更新后的 `DOM` 状态来做点什么，这就可能会有些棘手。虽然 `Vue.js` 通常鼓励开发人员使用“数据驱动”的方式思考，避免直接接触 `DOM`，但是有时我们必须要这么做。为了在数据变化之后等待 `Vue` 完成更新 `DOM`，可以在数据变化之后立即使用 `Vue.nextTick(callback)`。这样回调函数将在 `DOM` 更新完成后被调用。
 - 因为 `$nextTick()` 返回一个 `Promise` 对象，所以你可以使用新的 `ES2017` `async/await` 语法完成相同的事情：
 
@@ -119,7 +119,7 @@ this.content = this.content.replace(/<img/gi, '<img style="max-width:100%;"')
 // 关键字标蓝
 const reg = new RegExp(this.keyword, 'g')
 for (const data of this.resultData) {
-  data.name = data.name.replace(reg, `<span class="blue">${key}</span>`)
+  data.name = data.name.replace(reg, `<span class="blue">${this.keyword}</span>`)
   console.log('data:', data)
 }
 ```
@@ -165,7 +165,7 @@ css: {
 *在 `main.js` 中进行全局注册*
 
 ```js
-import Page from '@/components/Button'
+import Button from '@/components/Button'
 Vue.component('Button', Button) // 全局注册 Button 组件
 ```
 
@@ -219,7 +219,7 @@ this.$parent.方法
 *在项目入口文件App.vue中进行设置：*
 
 - 当 `filter` 不为 `none` 的时候，如果该元素或者其子元素具有 `absolute` 或 `fixed` 属性，那么它会为其创建一个新的包含块/容器，会造成该 `absolute` 或 `fixed` 元素的定位发生变化（就是改变了 `absolute` 或 `fixed` 元素的定位父元素，变成新创建的元素）。
-- 例如：当在 `body` 标签中使用了 `filter` 属性后 `body { filter: grayscale(100%);`， `filter` 就会生成一个新的包含块，其位置大小和 body 一样，然后 `fixed` 元素就会根据这个包含块进行定位，导致定位出现问题。
+- 例如：当在 `body` 标签中使用了 `filter` 属性后 `body { filter: grayscale(100%);`， `filter` 就会生成一个新的包含块，其位置大小和 `body` 一样，然后 `fixed` 元素就会根据这个包含块进行定位，导致定位出现问题。
 - 如果 `filter` 设置在根元素上 `html { filter: grayscale(100%);`，**它是不会为 absolute 或 fixed 子元素创建新的包含块的**，因此我们可以通过将 `filter` **设置在根元素（html）上来避免定位问题**。
 
 ```js

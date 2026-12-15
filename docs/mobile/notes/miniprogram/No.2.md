@@ -17,6 +17,10 @@
 
 ```vue
 <script setup lang="ts">
+import Taro from '@tarojs/taro'
+
+const pdfUrl = 'https://example.com/agreement.pdf' // 待预览的文档地址
+
 function onPDF (url: string) {
   Taro.showLoading({
     title: '加载中',
@@ -55,7 +59,7 @@ function onPDF (url: string) {
 }
 </script>
 <template>
-  <button @tap="onPDF(url)">协议预览</nut-button>
+  <button @tap="onPDF(pdfUrl)">协议预览</button>
 </template>
 ```
 
@@ -82,7 +86,7 @@ usePullDownRefresh(() => {
 })
 // 或者
 usePullDownRefresh(async () => {
-  await // 接口调用
+  await fetchList() // 接口调用
   Taro.stopPullDownRefresh()
 })
 </script>
@@ -285,17 +289,22 @@ console.log('NODE_ENV', process.env.NODE_ENV)
 console.log('TARO_APP_PROXY', process.env.TARO_APP_PROXY)
 const baseUrl = process.env.TARO_APP_PROXY
 
+interface RequestArgs {
+  timeout?: number
+  loadingTitle?: string
+  toastDuration?: number
+}
 interface RequestParams {
   url: string
   method: 'OPTIONS'|'GET'|'HEAD'|'POST'|'PUT'|'PATCH'|'DELETE'|'TRACE'|'CONNECT'
   data: any
   header?: any
-  timeout?: number
-  loadingTitle?: string
+  args?: RequestArgs // 额外的请求配置，未传时需要给默认值，否则解构会报错
   [key: string]: any
 }
 export function request (params: RequestParams) {
-  const { url, method, data, header, args: { timeout = 6000, loadingTitle = '', toastDuration = 1500 } } = params
+  const { url, method, data, header, args = {} } = params
+  const { timeout = 6000, loadingTitle = '', toastDuration = 1500 } = args
   Taro.showLoading({
     title: loadingTitle,
     mask: true
@@ -307,7 +316,7 @@ export function request (params: RequestParams) {
       method: method,
       timeout: timeout,
       header: {
-        'content-type': 'application/json;charset=UTF-8,text/plain,*/*',
+        'content-type': 'application/json;charset=UTF-8',
         ...header
       },
       success: (res) => { // 接口调用成功的回调函数

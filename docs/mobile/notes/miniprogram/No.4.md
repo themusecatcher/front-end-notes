@@ -155,7 +155,11 @@ env(safe-area-inset-left, 1.4rem)
 
 注意: 不同于其他的 `CSS` 属性，用户代理定义的属性名字对大小写敏感。
 
-`env(safe-area-inset-bottom)` 是一种 `CSS` 环境变量，用于获取设备屏幕底部的安全区域大小，这通常是指屏幕底部可能被系统 `UI`（如状态栏、导航栏等）占据的空间。在微信小程序中，使用这种变量可以确保你的界面设计不会与系统 `UI` 重叠，从而提供更好的用户体验。
+`env(safe-area-inset-bottom)` 是一种 `CSS` 环境变量，用于获取设备屏幕底部的安全区域大小，通常指 iPhone 等全面屏设备底部的 **Home 指示条（Home Indicator）** 所占据的区域（注意：状态栏、导航栏在顶部，对应 `safe-area-inset-top`）。在微信小程序中，使用这种变量可以确保你的界面设计不会与系统 `UI` 重叠，从而提供更好的用户体验。
+
+::: tip
+在 iOS 上 `env()` 需要配合 `viewport-fit=cover` 才会返回非 0 值，另外旧版 iOS 11.0~11.2 使用 `constant()` 写法作为回退。
+:::
 
 - `env(safe-area-inset-bottom)`: 获取屏幕**低部的安全区域大小**
 - `env(safe-area-inset-top)`: 获取屏幕**顶部的安全区域大小**
@@ -176,6 +180,7 @@ env(safe-area-inset-left, 1.4rem)
 ```vue
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import Taro from '@tarojs/taro' // Taro API 需要显式引入
 // 获取状态栏的高度，单位 px
 const { statusBarHeight } = Taro.getWindowInfo() // 获取窗口信息
 // 获取胶囊按钮的高度，上边界坐标，单位 px
@@ -334,8 +339,8 @@ const useInfo = ref({
 })
 function addContact () {
   Taro.addPhoneContact({
-    firstName: useInfo.value.name, // 名字
-    lastName: userInfo.value.lastName, // 姓氏
+    firstName: useInfo.value.firstName, // 名字
+    lastName: useInfo.value.lastName, // 姓氏
     mobilePhoneNumber: useInfo.value.mobile, // 手机号
     weChatNumber: useInfo.value.wechat, // 微信号
     email: useInfo.value.email, // 电子邮件

@@ -19,10 +19,10 @@ function beforeXhrUpload (taroUploadFile, options) {
   console.log('before taroUploadFile', taroUploadFile)
   console.log('before options', options)
   Taro.compressImage({
-    src: options.taroFilePath,, // 图片路径，图片的路径，可以是相对路径、临时文件路径、存储文件路径
+    src: options.taroFilePath, // 图片路径，可以是相对路径、临时文件路径、存储文件路径
     quality: 80, // 压缩质量，范围0～100，数值越小，质量越低，压缩率越高（仅对jpg有效）。
     compressedWidth: 300, // 压缩后图片的宽度，单位为px，若不填写则默认以 compressedHeight 为准等比缩放。
-    compressHeight: 300, // 压缩后图片的高度，单位为px，若不填写则默认以 compressedWidth 为准等比缩放。
+    compressedHeight: 300, // 压缩后图片的高度，单位为px，若不填写则默认以 compressedWidth 为准等比缩放。
     success: (res: any) => { // 接口调用成功的回调函数
       console.log('compress', res)
       // uploadFile(res.tempFilePath, taroUploadFile, options)

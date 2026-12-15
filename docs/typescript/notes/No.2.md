@@ -23,7 +23,7 @@
 
 - **`unknown`**：  
   安全版的 `any`，强制开发者显式检查类型。  
-  - **不能直接操作**（除非通过类型断言或类型收窄）。
+  - **不能直接操作**（必须先收窄或断言，见下文「收窄优先，断言兜底」）。
   - 不能赋值给其他类型（`any` 和 `unknown` 除外）。
   - 必须明确类型后才能使用。
 
@@ -61,24 +61,75 @@
 
 - **用 `any`**：
   - 快速修复旧代码的类型问题（临时方案）。
-  - 与动态类型库（如 `eval` 或 `JSON.parse`）交互时，若无法确定类型。
+  - 与 `eval` 这类返回 `any` 的动态 `API` 交互时，若无法确定类型。
 
 - **用 `unknown`**：  
   - 处理外部输入（如用户输入、API 响应）时，强制类型检查。
   - 替代 `any` 以提高安全性，同时保持灵活性。
+  - 两个高频入口：`catch` 变量、`JSON.parse` 返回值。
+    - `catch` 变量：`strict` 下 `useUnknownInCatchVariables` 生效，`error` 就是 `unknown`，取 `message` 前必须先收窄。
+    - `JSON.parse`：返回值是 `any`，应立刻标注成 `unknown`，否则链式取值会一路 `any`。
+
+  ```ts
+  try {
+    JSON.parse(text) // 解析失败会抛 SyntaxError
+  } catch (error) {
+    if (error instanceof Error) {
+      console.log(error.message) // strict 下 error 是 unknown，必须先收窄
+    }
+  }
+
+  const payload: unknown = JSON.parse(text) // 标注 unknown 后，后续取值必须收窄
+  ```
+
+### **5. 收窄优先，断言兜底**
+
+`unknown` 要变成能用的类型，只有两条出口：**类型收窄**（编译器参与检查）和 **类型断言**（开发者自己担保）。
+
+| 手段 | 写法 | 运行时校验 | 生效范围 | 建议 |
+|--|--|--|--|--|
+| 类型收窄 | `typeof` / `instanceof` / `in` / `Array.isArray` / 自定义 `is` 谓词 | ✅ 有 | 之后整个作用域 | 首选 |
+| 类型断言 | `as T` | ❌ 无，纯编译期 | 仅当前表达式 | 检查过后再用 |
+| 双重断言 | `as unknown as T` | ❌ 无 | 仅当前表达式 | 最后手段 |
+| `as any` | `x as any` | ❌ 无 | 后续推导全变 `any` | 避免 |
+
+**`as` 只是“我保证”，不做任何运行时转换或校验。** 断言错了编译期不报，运行时照样崩；`unknown` 可以 `as` 成任意类型（它是顶层类型，不需要双重断言），反过来把具体类型断言成不兼容类型才会报「类型转换可能是一个错误」，此时必须 `as unknown as T`。
+
+```ts
+const value: unknown = "42"
+const num = value as number // ✅ 编译通过，但运行时仍是字符串
+num.toFixed(2)              // ❌ TypeError: num.toFixed is not a function
+
+const str = "42"
+const bad = str as number               // ❌ 报错：类型转换可能是一个错误
+const forced = str as unknown as number // ✅ 编译通过，风险自负
+```
+
+**断言前的检查才是安全来源。** 示例里 `in` 只能证明属性存在，属性值类型仍是 `unknown`（TS 4.9+ 收窄为 `object & Record<"sayHello", unknown>`，更早版本仍是 `object`），所以那句 `as` 是收窄之后的必要补充，而不是“遇到 `unknown` 就 `as`”。需要“不满足就抛错”时可用断言函数（`function assertUser(x: unknown): asserts x is User`），本质仍是运行时校验；`is` 谓词与断言函数的完整写法见下文「类型谓词（`is`）」。
 
 ### **代码示例对比**
 
 ```ts
 // 使用 any（危险）
 function riskyFunction(data: any) {
-  data.sayHello(); // 编译通过，但运行时可能报错
+  data.sayHello() // 编译通过，但运行时可能报错
 }
 
-// 使用 unknown（安全）
+// 使用 unknown + 自定义守卫（推荐）
+function isSayHelloable(data: unknown): data is { sayHello: () => void } {
+  return typeof data === "object" && data !== null && "sayHello" in data
+}
+
 function safeFunction(data: unknown) {
+  if (isSayHelloable(data)) {
+    data.sayHello() // 守卫已收窄，后续使用无需断言
+  }
+}
+
+// 使用 unknown + 断言（检查之后才断言）
+function assertFunction(data: unknown) {
   if (typeof data === "object" && data !== null && "sayHello" in data) {
-    (data as { sayHello: () => void }).sayHello(); // 显式类型断言
+    (data as { sayHello: () => void }).sayHello() // 断言不校验，写错照样运行时崩溃
   }
 }
 ```
@@ -89,13 +140,16 @@ function safeFunction(data: unknown) {
 |--|--|--|
 | 类型检查 | ❌ 关闭检查 | ✅ 强制检查 |
 | 安全性 | 低（可能导致运行时错误）| 高（需显式类型操作）|
+| 后续推导 | 污染为 `any`，错误一路放行 | 保持 `unknown`，必须收窄或断言 |
 | 适用场景 | 快速修复、放弃类型检查 | 安全处理未知类型 |
 
-**最佳实践**：优先使用 `unknown`，仅在必要时用 `any`，并逐步替换遗留代码中的 `any`。
+**最佳实践**：优先使用 `unknown`，写出 `unknown` 后先用 `is` 守卫收窄，断言只作兜底；仅在必要时用 `any`，并逐步替换遗留代码中的 `any`。
 
 ## `extends` 关键字
 
 `TypeScript` 中的 `extends` 是一个**多用途关键字**，其行为取决于上下文场景。
+
+> **一句话**：`A extends B` 判的就是「`A` 能不能赋值给 `B`」，依据是类型结构而非继承来源——`A` 满足 `B` 的全部要求即可通过，不需要真的继承过 `B`。
 
 ### 一、基础用法：接口/类的继承
 
@@ -122,6 +176,8 @@ const myDog: Dog = {
   breed: "Golden Retriever" // ✅ 必须包含所有父接口属性
 }
 ```
+
+**注意：成员是超集，值域是子集。** `Dog` 的要求更多，能通过 `Dog` 的值更少，所以 `Dog` 是 `Animal` 的子类型，可赋值给 `Animal`，反过来不行；判断只比结构，不比成员数量，也不要求声明过继承。
 
 #### 2. 类继承
 
@@ -414,3 +470,127 @@ type C = XOR<A, B> // A | B，但不能同时有 a 和 b
 3. 结合 `infer` 可实现类型模式匹配，是高级类型编程的核心。
 
 通过灵活组合条件类型、`infer` 和映射类型，你可以构建出高度动态且类型安全的 `TypeScript` 类型系统。
+
+## 类型谓词（`is`）
+
+`is` 写在**函数返回类型**的位置，把「返回布尔值」升级为「返回布尔值 + 类型结论」，是 `unknown` 和联合类型最常用的自定义收窄手段。
+
+```ts
+function isString(value: unknown): value is string {
+  return typeof value === "string"
+}
+
+const data: unknown = "hello"
+if (isString(data)) {
+  data.toUpperCase() // 收窄为 string
+}
+```
+
+### 一、三条硬规则
+
+<br/>
+
+1. **谓词中的参数名必须与形参一致**：重命名形参后忘记改谓词，会直接报错。
+2. **谓词类型必须可赋值给形参类型**：`function f(x: string): x is number` 会报「类型谓词的类型必须可赋值给其参数的类型」。
+3. **函数体不参与校验**：编译器只认返回类型上的声明，函数体写 `return true` 也能通过；判断逻辑写错，编译期不报、运行时收窄错误，校验本身仍要自己保证。
+
+### 二、收窄行为
+
+- 形参是**联合类型**时，`true` 分支收窄为谓词类型，`false` 分支排除该类型。
+
+```ts
+type Value = string | number
+
+function isStringValue(value: Value): value is string {
+  return typeof value === "string"
+}
+
+function handle(value: Value) {
+  if (isStringValue(value)) {
+    value.toUpperCase() // string
+  } else {
+    value.toFixed(2) // number
+  }
+}
+```
+
+- 形参是 `unknown` 时，只有 `true` 分支收窄；`false` 分支仍是 `unknown`（`unknown` 减不出任何类型）。
+
+```ts
+function parse(value: unknown) {
+  if (isString(value)) {
+    value.toUpperCase() // string
+  } else {
+    value // 仍然是 unknown
+  }
+}
+```
+
+- 形参是 `object` 这类宽类型时，`false` 分支不会被排除，仍是原类型。
+
+### 三、与 `as`、`asserts` 的分工
+
+<br/>
+
+| 手段 | 返回值 | 运行时校验 | 生效范围 | 适用场景 |
+|--|--|--|--|--|
+| `is` 谓词 | `boolean` | 函数体自己保证（编译器不查） | `if` 分支内 | 条件收窄、可复用、可传给 `filter` |
+| `asserts x is T` | `void`，失败即抛错 | 同上 | 调用之后整个作用域 | 不满足就该中断的入参校验 |
+| `as T` | — | ❌ 无 | 仅当前表达式 | 检查之后的兜底 |
+
+```ts
+interface User { name: string }
+
+function isUser(value: unknown): value is User {
+  return typeof value === "object" && value !== null && "name" in value
+}
+
+// is：不满足时走 else 分支
+function handleUser(data: unknown) {
+  if (isUser(data)) {
+    data.name // 收窄为 User
+  }
+}
+
+// asserts：不满足直接抛错，之后无需再判断
+function assertUser(value: unknown): asserts value is User {
+  if (!isUser(value)) throw new TypeError("invalid user")
+}
+
+function handleUserStrict(data: unknown) {
+  assertUser(data)
+  data.name // 调用之后已收窄
+}
+```
+
+### 四、典型用法
+
+**1. 过滤数组元素类型**：`filter` 只有拿到类型谓词，才会改变结果数组的元素类型。
+
+```ts
+const mixed: (string | null)[] = ["a", null, "b"]
+const words = mixed.filter(isString) // string[]
+
+const values = mixed.filter((value): value is string => value !== null) // string[]
+```
+
+**2. `filter(Boolean)` 不会收窄**：`Boolean` 是普通函数，返回 `boolean` 而不是类型谓词，结果仍是原类型。
+
+```ts
+const truthy = mixed.filter(Boolean) // (string | null)[]，类型没变
+```
+
+### 五、常见坑
+
+- **谓词写错不报错**：`return true` 也能编译，收窄错误只能靠测试兜住。
+- **箭头函数必须显式标注参数类型**：`(value): value is string => ...` 中的 `value` 会被推断为 `any`，`noImplicitAny` 下直接报错，应写成 `(value: unknown)`。
+- **`asserts` 漏写返回类型就失效**：`function assertUser(value: unknown) { ... }` 只是普通 `void` 函数，**完全不会收窄**；必须显式写 `asserts value is User`，且函数体不能 `return` 值。
+- **复杂结构别用谓词堆判断**：字段多、嵌套深时手写 `typeof` / `in` 容易漏，建议先跑运行时校验（如 `zod`），再把结果包成谓词。
+
+### 总结
+
+| 写法 | 收窄结果 | 关键约束 |
+|--|--|--|
+| `value is T` | `true` 分支为 `T` | 参数名一致、谓词类型可赋值给形参类型 |
+| `asserts value is T` | 调用之后为 `T` | 必须显式标注、失败要抛错、不能返回值 |
+| `as T` | 仅当前表达式 | 无运行时校验，检查之后再用 |

@@ -159,13 +159,14 @@ $primary: blue;
 $secondary: green;
 
 // _mixins.scss
-@mixin box-shadow($color) {
-  box-shadow: 0 2px 4px rgba($color, 0.2);
+$shadow-color: rgba(0, 0, 0, 0.2) !default; // 可被 @use ... with 覆盖，必须是 !default
+@mixin box-shadow {
+  box-shadow: 0 2px 4px $shadow-color;
 }
 
 // main.scss
 @use 'theme';
-@use 'mixins' with ($shadow-color: theme.$primary);
+@use 'mixins' with ($shadow-color: rgba(theme.$primary, 0.2));
 
 .card {
   @include mixins.box-shadow;
@@ -193,11 +194,10 @@ $secondary: green;
 
 ```scss
 @use 'sass:meta';
+@use 'theme'; // @use 必须写在文件顶部，不能放进 @if 等条件块中
 
-// 检查模块是否存在
-@if meta.module-variables('theme') {
-  @use 'theme';
-}
+// 读取 theme 模块中声明的所有变量（返回一个 map）
+@debug meta.module-variables('theme'); // ("primary": blue, "secondary": green)
 ```
 
 ### ⚠️ 迁移注意事项
@@ -303,7 +303,7 @@ body {
 ```scss
 // src/_index.scss
 @forward 'variables' show $primary; // 只转发 $primary
-@forward 'mixins' hide private-mixin; // 排除指定成员
+@forward 'mixins' hide reset-list; // 排除指定成员（以 _ 或 - 开头的私有成员本来就不会被转发，无需 hide）
 ```
 
 #### 2. 添加前缀（避免命名冲突）
@@ -338,7 +338,7 @@ $theme-color: blue !default;
 | 特性 | `@use` | `@forward` |
 |--|--|--|
 | **成员可见性** | 在当前文件可用 | 仅在文件被 `@use` 时暴露 |
-| **命名空间** | 可自定义 (`as <name>`) | 支持前缀/后缀 |
+| **命名空间** | 可自定义 (`as <name>`) | 只能给成员加前缀 (`as prefix-*`)，不支持后缀 |
 | **配置默认值** | 支持 (`with (...)`) | 支持 (`with (...)`) |
 | **成员过滤** | 不支持 | 支持 (`show`/`hide`) |
 

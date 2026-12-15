@@ -26,19 +26,22 @@ mounted () { // 使用防抖debounce，对于短时间内连续触发的事件�
 },
 methods: {
   debounce (fn, delay) {
+    const ctx = this // 保存组件实例，供定时器回调恢复 this
     let timer = null
     return function () {
       if (timer) {
         clearTimeout(timer)
       }
-      timer = setTimeout(fn, delay)
+      timer = setTimeout(() => fn.call(ctx), delay)
     }
   },
   resetStatus () {
     if (this.token) {
-      storage.set('TOKEN', this.token, new Date().getTime() + 30 * 60 * 1000)
-      storage.set('UID', this.uid, new Date().getTime() + 30 * 60 * 1000)
-      storage.set('USER_INFO', this.userInfo, new Date().getTime() + 30 * 60 * 1000)
+      // 注意：store.js 的 set(key, value, overwrite) 第三个参数是「是否覆盖」，不支持过期时间
+      // 若要实现「半小时过期」，需自行记录时间戳并在读取时校验
+      storage.set('TOKEN', this.token)
+      storage.set('UID', this.uid)
+      storage.set('USER_INFO', this.userInfo)
     }
   }
 }

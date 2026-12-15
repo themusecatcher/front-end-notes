@@ -92,8 +92,8 @@
 
   ```js
   function add(a, b) { return a + b }
-  add(1, 2)     // 编译为整数加法
-  add('1', '2') // 触发反优化，回退到通用加法逻辑
+  add(1, 2)     // 内联缓存（IC）按数字相加优化
+  add('1', '2') // 参数类型改变 → IC 失效（变为多态），可能触发反优化回退
   ```
 
 ---
@@ -122,15 +122,19 @@ function sum(arr) {
   return total
 }
 
-// 优化后代码（明确类型，避免检查）
+// ⚠️ 反模式：`| 0` 并不是可靠的性能优化
 function sumOptimized(arr) {
   let total = 0
   for (let i = 0; i < arr.length; i++) {
-    total += arr[i] | 0 // 强制转为整数，减少类型检查
+    total += arr[i] | 0 // 会截断小数、把 NaN 变成 0，且现代 V8 已能很好优化上面的普通循环
   }
   return total
 }
 ```
+
+::: tip
+V8 对「同一函数长期接收同一类型」的代码已经能生成很好的机器码，`| 0`、`~~` 这类手写位运算**只适用于明确需要 32 位整数语义的场景**，用来「避免类型检查」属于过时的微优化，还会改变数值结果。
+:::
 
 ---
 
@@ -208,14 +212,13 @@ console.log(sum(5, 5))
 
 <br/>
 
-当使用语法 `import *` 时，`Tree Shaking` 依然生效。
+当使用语法 `import *` 时，只要访问方式是**静态可分析**的，`Tree Shaking` 依然生效。
 
 ```js
 import * as maths from './maths'
  
-// Tree Shaking 依然生效
-maths.sum(3, 4)
-maths['sum'](3, 4)
+maths.sum(3, 4)   // ✅ 静态属性访问，可被 AST 分析，sum 会被保留、其余导出可被摇掉
+maths['sum'](3, 4) // ⚠️ 字符串下标属于动态属性访问，无法可靠分析，通常会导致整个模块被保留
 ```
 
 `import * as maths`，其中 `maths` 的数据结构是固定的，无复杂数据，通过 `AST` 分析可查知其引用关系。
@@ -276,7 +279,7 @@ console.log(obj.a)
       console.log('副作用') // 副作用导致未被使用的函数仍保留
     }
     ```
-  - 解决方案：在 `package.json` 中标记 `"sideEffects": false`，或通过注释 `/*#__PURE__*/` 标记无副作用的函数调用。
+  - 解决方案：仅当模块**确实没有副作用**时，才在 `package.json` 中标记 `"sideEffects": false`；对确定无副作用的函数调用可用 `/*#__PURE__*/` 注释标记。上面的示例本身含有 `console.log` 副作用，此时标记 `sideEffects: false` 会让打包工具错误地删除这段代码。
 
 #### 2. 动态导入或访问
   - 问题：动态语法（如 `import()`、`obj[method]()`）导致静态分析困难，工具无法确定实际使用的代码。

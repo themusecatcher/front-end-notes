@@ -4,27 +4,27 @@
 
 ## [cookie](https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Cookies) & [localStorage](https://developer.mozilla.org/zh-CN/docs/Web/API/Window/localStorage) & [sessionStorage](https://developer.mozilla.org/zh-CN/docs/Web/API/Window/sessionStorage)
 
-前端开发时，在网页刷新的时候，所有数据都会被清空，这时候就要用到本地存储的技术，前端本地存储的方式有三种，分别是`cookie`，`localstorage`和`sessionStorage`
+前端开发时，网页刷新会清空内存中的 JS 状态（变量、组件 `state` 等），需要本地存储来跨刷新、跨会话保存数据。常见的本地存储方式有 `cookie`、`localStorage`、`sessionStorage`，此外还有 `IndexedDB`、`Cache Storage` 等。
 
 ### 三者的异同
 
 1. 生命周期：
     - `cookie`：可设置失效时间，没有设置的话，默认是关闭浏览器后失效
-    - `localStorage`：除非被手动清除，否则将会永久保存。
+    - `localStorage`：除非被手动清除，否则会长期保留（浏览器也可能因存储压力淘汰）。
     - `sessionStorage`： 仅在当前网页会话下有效，关闭页面或浏览器后就会被清除。
 2. 存放数据大小：
     - `cookie`：`4KB` 左右
-    - `localStorage`和`sessionStorage`：可以保存 `5MB` 的信息。
+    - `localStorage`和`sessionStorage`：每个源约 `5MB`（两者各自计算）。
 3. http请求：
-    - `cookie`：每次都会携带在 `HTTP` 头中，如果使用 `cookie` 保存过多数据会带来性能问题
+    - `cookie`：在域名/路径匹配的请求中会携带在 `HTTP` 头中，如果使用 `cookie` 保存过多数据会带来性能问题
     - `localStorage`和`sessionStorage`：仅在客户端（即浏览器）中保存，不参与和服务器的通信
 4. 易用性：
-    - `cookie`：需要程序员自己封装，源生的 `Cookie` 接口不友好
-    - `localStorage`和`sessionStorage`：源生接口可以接受，亦可再次封装来对 `Object` 和 `Array` 有更好的支持
+    - `cookie`：需要程序员自己封装，原生的 `Cookie` 接口不友好
+    - `localStorage`和`sessionStorage`：原生接口可以接受，亦可再次封装来对 `Object` 和 `Array` 有更好的支持
 5. 应用场景：
-    - 从安全性来说，因为每次 `http` 请求都会携带 `cookie` 信息，这样无形中浪费了带宽，所以 `cookie` 应该尽可能少的使用，另外 `cookie` 还需要指定作用域，不可以跨域调用，限制比较多。但是用来识别用户登录来说，`cookie` 还是比 `storage` 更好用的。其他情况下，可以使用 `storage`，就用 `storage`。
-    - `storage` 在存储数据的大小上面秒杀了 `cookie`，现在基本上很少使用 `cookie` 了，因为更大总是更好的。
-    - **localStorage和sessionStorage唯一的差别一个是永久保存在浏览器里面，一个是关闭网页就清除了信息**。`localStorage` 可以用来跨页面传递参数，`sessionStorage` 用来保存一些临时的数据，防止用户刷新页面之后丢失了一些参数。
+    - 从安全性来说，因为匹配的 `HTTP` 请求都会携带 `cookie` 信息，这样无形中浪费了带宽，所以 `cookie` 应该尽可能少的使用。`cookie` 默认只作用于当前主机（可通过 `Domain` 共享给子域），并且 `JavaScript` 不能跨源读取，限制比较多。但用来识别用户登录时，`HttpOnly` + `Secure` 的 `cookie` 仍比 `storage` 更安全。其他情况下，可以使用 `storage`，就用 `storage`。
+    - `storage` 的容量远大于 `cookie`，但并不是“越大越好”：`localStorage` 只能存字符串、读写同步会阻塞主线程、没有过期时间，并且能被 `XSS` 读取；会话标识这类敏感数据仍应放在 `HttpOnly` + `Secure` 的 `Cookie` 里。
+    - **`localStorage` 和 `sessionStorage` 的主要差别是生命周期和作用域**：`localStorage` 同源共享、除非被清除否则长期保留；`sessionStorage` 按标签页隔离，关闭标签页后清除。`localStorage` 可以用来跨页面传递参数，`sessionStorage` 用来保存临时数据，防止刷新后丢失参数。
 
 ## HTTP Cookie
 
@@ -70,11 +70,15 @@ console.log(document.cookie)
 
 ![alt text](image.png)
 
+::: tip 延伸阅读
+`Domain` / `Path` 作用域匹配、`SameSite` 三种模式、`__Host-` 安全前缀、分区 Cookie（`CHIPS`）见 [Note 7 · Cookie 属性详解](/http/notes/No.7)。
+:::
+
 ## [Window.localStorage](https://developer.mozilla.org/zh-CN/docs/Web/API/Window/localStorage)
 
-只读的 `localStorage` 属性允许你访问一个 `Document` 源（`origin`）的对象 `Storage`；存储的数据将保存在浏览器会话中。`localStorage` 类似 `sessionStorage`，但其区别在于：**存储在 localStorage 的数据可以长期保留**；而当页面会话结束——也就是说，**当页面被关闭时，存储在 sessionStorage 的数据会被清除**。
+只读的 `localStorage` 属性允许你访问一个 `Document` 源（`origin`）的对象 `Storage`；存储的数据会保存在浏览器中，可跨会话保留。`localStorage` 类似 `sessionStorage`，但其区别在于：**存储在 localStorage 的数据可以长期保留**；而当页面会话结束——也就是说，**当页面被关闭时，存储在 sessionStorage 的数据会被清除**。
 
-应注意，无论数据存储在 `localStorage` 还是 `sessionStorage` ，它们都特定于页面的协议。
+应注意，无论数据存储在 `localStorage` 还是 `sessionStorage`，它们都按源（协议 + 主机 + 端口）隔离。这里的“主机”指域名或 `IP`，与同源策略中的“跨域”判定是同一套规则：协议、主机、端口任意一项不同，就是跨源。
 
 另外，`localStorage` 中的键值对总是以字符串的形式存储。 (需要注意，和 `js` 对象相比，**键值对总是以字符串的形式存储意味着数值类型会自动转化为字符串类型**).
 
@@ -118,8 +122,8 @@ localStorage.clear()
 `sessionStorage` 属性允许你访问一个，对应当前源的 `session Storage` 对象。它与 `localStorage` 相似，不同之处在于 **`localStorage` 里面存储的数据没有过期时间设置，而存储在 `sessionStorage` 里面的数据在页面会话结束时会被清除**。
 
 - 页面会话在浏览器打开期间一直保持，并且重新加载或恢复页面仍会保持原来的页面会话。
-- **在新标签或窗口打开一个页面时会复制顶级浏览会话的上下文作为新会话的上下文，这点和 session cookie 的运行方式不同**。
-- 打开多个相同的 `URL` 的 `Tabs` 页面，会创建各自的 `sessionStorage`。
+- **如果新标签/窗口是通过带 `opener` 的方式打开的，`sessionStorage` 会初始复制 opener 的存储；用 `noopener` 打开则不会复制**，这点和 `session cookie` 的运行方式不同。
+- 手动打开多个相同的 `URL` 标签页，会创建各自的 `sessionStorage`。
 - 关闭对应浏览器标签或窗口，会清除对应的 `sessionStorage`。
 
 ### 语法
@@ -170,46 +174,321 @@ field.addEventListener('change', function () {
 
 ## [IndexedDB](https://developer.mozilla.org/zh-CN/docs/Web/API/IndexedDB_API)
 
-`IndexedDB` 是一种底层 `API`，**用于在客户端存储大量的结构化数据（也包括文件/二进制大型对象（blobs））**。该 `API` **使用索引实现对数据的高性能搜索**。虽然 `Web Storage` **在存储较少量的数据很有用，但对于存储更大量的结构化数据来说力不从心**。而 `IndexedDB` 提供了这种场景的解决方案。本页面 `MDN IndexedDB` 的主要引导页 - 这里，我们提供了完整的 `API` 参考和使用指南，浏览器支持细节，以及关键概念的一些解释的链接。
+`IndexedDB` 是一种底层 `API`，**用于在客户端存储大量的结构化数据（也包括文件/二进制大型对象（blobs））**。该 `API` **使用索引实现对数据的高性能搜索**。虽然 `Web Storage` **在存储较少量的数据很有用，但对于存储更大量的结构化数据来说力不从心**。而 `IndexedDB` 提供了这种场景的解决方案。完整的 `API` 参考、浏览器支持细节见 MDN 的 [IndexedDB API](https://developer.mozilla.org/zh-CN/docs/Web/API/IndexedDB_API)。
 
-### 关键概念和用法
+`IndexedDB` 是一个事务型数据库系统，类似于基于 `SQL` 的 `RDBMS`。然而，不像 `RDBMS` 使用固定列（fixed columns），`IndexedDB` 是一个基于 `JavaScript` 的面向对象数据库。`IndexedDB` 允许你**存储和检索用键索引的对象**；**可以存储结构化克隆算法支持的任何对象**。你只需要指定数据库模式，打开与数据库的连接，然后检索和更新一系列事务。
 
-<br/>
+现代浏览器均已实现该标准，但 `Safari` 历史上的 `IndexedDB` 缺陷偏多（例如 `iOS 14.6` / `macOS 11.4` 上首次 `indexedDB.open()` 可能一直停在 `pending`，`iOS 15` 才修复），所以涉及 `Safari` 的存储逻辑要有超时兜底和降级方案，不能假定「打开一定成功」。
 
-`IndexedDB` 是一个事务型数据库系统，类似于基于 `SQL` 的 `RDBMS`。然而，不像 `RDBMS` 使用固定列表，`IndexedDB` 是一个基于 `JavaScript` 的面向对象数据库。`IndexedDB` 允许你**存储和检索用键索引的对象**；**可以存储结构化克隆算法支持的任何对象**。你只需要指定数据库模式，打开与数据库的连接，然后检索和更新一系列事务。
+### 关键概念
 
-## DOMContentLoaded & Load & Finish
+- **数据库（database）**：一个源（协议 + 主机 + 端口）下可以有多个数据库，各自独立命名、独立维护版本号，跨源不可访问。
+- **对象仓库（object store）**：类似关系库里的「表」，存放一组同构记录；需要指定主键（`keyPath` 或自增 `autoIncrement`）。
+- **索引（index）**：给某个字段或字段数组建立的有序映射，用来避免全量扫描。索引是**稀疏**的——记录上没有该字段就不会被索引收录，所以「按字段查不到」时要先确认字段真的写进去了。
+- **事务（transaction）**：读写的最小单位，分 `readonly` 和 `readwrite`；同一仓库上的写事务串行排队，`readonly` 之间可以并发。
+- **游标（cursor）**：按主键或索引顺序逐条遍历，可以边遍历边 `update` / `delete`，不必把整张表读进内存。
+- **键范围（`IDBKeyRange`）**：`only` / `lowerBound` / `upperBound` / `bound`，配合索引做区间查询，等价于 `SQL` 的 `where ... between`。
+- **版本（version）**：表结构只能在 `onupgradeneeded` 回调里改，版本号必须是整数且**只能升不能降**。
 
-![alt text](1.png)
+### 和 `localStorage` 的本质差异
 
-- `DOMContentLoaded`：`DOM` 树构建完成。即 `HTML` 页面由上向下解析 `HTML` 结构到末尾封闭标签`</html>`
+1. **同步 vs 异步**：`localStorage` 读写是同步的，几十 `KB` 就能在主线程上量出卡顿；`IndexedDB` 全部走异步回调（可包成 `Promise`），不阻塞渲染。
+2. **字符串 vs 结构化数据**：`localStorage` 只能存字符串，对象要 `JSON.stringify`，`Date`、`Map`、`Blob`、循环引用全都会丢失语义；`IndexedDB` 直接存结构化克隆支持的对象，取出来还是原类型。
+3. **容量**：`localStorage` 同源约 `5MB`；`IndexedDB` 走同源配额，通常是磁盘可用空间的一定比例，几百 `MB` 到 `GB` 级。
+4. **查询能力**：`localStorage` 只有 `getItem(key)` 按整份取，没有索引也没有范围查询；`IndexedDB` 有索引、键范围、游标。
+5. **一致性**：`localStorage` 没有事务，连续写多条时中途失败会留下半截数据；`IndexedDB` 的事务要么全部提交，要么整体回滚。
+
+### 存储选型：什么数据该进 IndexedDB
+
+| 方案 | 容量 | 数据类型 | 读写特性 | 典型用途 |
+| --- | --- | --- | --- | --- |
+| `Cookie` | ~`4KB` | 字符串 | 同步，随请求自动发送 | 会话标识、鉴权（`HttpOnly` + `Secure`） |
+| `localStorage` | ~`5MB` | 仅字符串 | 同步，阻塞主线程 | 主题、语言、小型配置 |
+| `sessionStorage` | ~`5MB` | 仅字符串 | 同步，按标签页隔离 | 表单临时草稿、跨页传参 |
+| `IndexedDB` | 同源配额（百 `MB` ~ `GB`） | 结构化克隆支持的对象、`Blob` | 异步、事务、索引 | 离线数据、大列表、文件缓存 |
+| `Cache Storage` | 同源配额 | `Request` / `Response` | 异步 | `Service Worker` 缓存静态资源 |
+| `OPFS` | 同源配额 | 文件流 | 异步，类文件系统 | `SQLite`（WASM）、大文件随机读写 |
+
+判断口诀：**数据超过几 `MB`、需要按字段查询、或者要存二进制，才考虑 `IndexedDB`；只是几个开关和字符串配置，`localStorage` 更简单。**
+
+### 最小可用示例
+
+原生 `API` 是回调风格，先把两个基础封装准备好，后面的场景都基于它们：
+
+```js
+// 把 IDBRequest 的回调风格包成 Promise
+const toPromise = (request) =>
+  new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+
+// 等事务整体提交，而不是等单条请求成功
+const txDone = (tx) =>
+  new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error)
+  })
+
+// 打开数据库；表结构只能在 onupgradeneeded 里创建
+function openDB(name, version, upgrade) {
+  const request = indexedDB.open(name, version)
+  request.onupgradeneeded = (event) => upgrade(request.result, event.oldVersion)
+  request.onblocked = () => console.warn('旧标签页未关闭，版本升级被阻塞')
+  return toPromise(request)
+}
+
+const db = await openDB('app', 1, (db) => {
+  const store = db.createObjectStore('messages', { keyPath: 'id', autoIncrement: true })
+  store.createIndex('by_conversation_time', ['conversationId', 'createdAt'])
+})
+```
+
+实际项目里通常用 [`idb`](https://github.com/jakearchibald/idb)（`1KB` 级别，只做 `Promise` 封装）或 `Dexie`（带查询构造器、`schema` 版本迁移），不必手写这些胶水代码。
+
+### 场景一：离线优先的写请求队列（弱网、断网提交）
+
+**问题**：移动端地铁、电梯里点「提交」，`fetch` 直接失败，用户的操作凭空消失；换页后连重试的机会都没有。
+
+**分析**：这类需求的关键不是「存数据」，而是「存**意图**」——把还没被服务端确认的写请求按顺序落库，等网络恢复再重放。`IndexedDB` 的优势在这里体现为三点：自增主键天然给出 `FIFO` 顺序、事务保证「要么入队成功、要么根本没记录」、`online` 事件触发后可以只捞 `status = 'pending'` 的记录。
+
+```js
+// 表结构：outbox 就是待发送队列
+db.createObjectStore('outbox', { keyPath: 'id', autoIncrement: true })
+  .createIndex('by_status', 'status')
+
+// 失败时把写请求落库，而不是丢弃
+async function enqueue(db, req) {
+  const tx = db.transaction('outbox', 'readwrite')
+  tx.objectStore('outbox').add({
+    url: req.url,
+    method: req.method,
+    body: req.body, // 结构化对象直接存，不需要 JSON.stringify
+    status: 'pending',
+    retries: 0,
+    createdAt: Date.now(),
+  })
+  await txDone(tx)
+}
+
+// 恢复在线后重放；队列有上限（几十到几百条），getAll 可以接受
+async function flush(db) {
+  const tx = db.transaction('outbox', 'readonly')
+  const tasks = await toPromise(
+    tx.objectStore('outbox').index('by_status').getAll(IDBKeyRange.only('pending')),
+  )
+  await txDone(tx)
+  tasks.sort((a, b) => a.id - b.id) // 索引给的是 status 序，FIFO 还要按主键排
+
+  for (const task of tasks) {
+    try {
+      await fetch(task.url, { method: task.method, body: JSON.stringify(task.body) })
+      const tx2 = db.transaction('outbox', 'readwrite')
+      tx2.objectStore('outbox').delete(task.id)
+      await txDone(tx2)
+    } catch {
+      const tx3 = db.transaction('outbox', 'readwrite')
+      tx3.objectStore('outbox').put({ ...task, retries: task.retries + 1 })
+      await txDone(tx3)
+    }
+  }
+}
+```
+
+**要注意的三点**：
+
+- **不要在网络请求外面包事务**。`fetch` 一 `await`，事务就因为没有新请求入队而自动提交，之后再调 `delete` 会抛 `TransactionInactiveError`。发送和写库必须拆成两个事务。
+- **幂等**。重放时可能遇到「服务端其实收到了、但响应丢了」，给每条请求带一个客户端生成的 `requestId` 并建**唯一索引**，服务端按它去重。
+- **设上限**。队列满了（比如 `200` 条）就丢弃最旧的或提示用户，否则离线一整天会把配额撑爆。
+
+### 场景二：图片、音视频等 `Blob` 缓存
+
+**问题**：商品列表、聊天图片、地图瓦片反复请求同一个资源，`localStorage` 只能存 `Base64`（体积膨胀约 `33%` 且占主线程），完全不可行。
+
+**分析**：`IndexedDB` 可以直接存 `Blob`，写入时由浏览器管理底层文件，不会把整个二进制复制进 `JS` 堆。这类缓存的价值在于「元数据 + 二进制放在一起」——文件大小、最后访问时间、来源 `URL` 都能同一条记录存下，方便做过期清理。
+
+```js
+// 主键直接用 url，省掉一次额外查询
+db.createObjectStore('images', { keyPath: 'url' })
+
+async function cacheImage(db, url, blob) {
+  const tx = db.transaction('images', 'readwrite')
+  tx.objectStore('images').put({ url, blob, size: blob.size, savedAt: Date.now() })
+  await txDone(tx)
+}
+
+async function readImage(db, url) {
+  const tx = db.transaction('images', 'readonly')
+  const row = await toPromise(tx.objectStore('images').get(url))
+  await txDone(tx)
+  if (!row) return null
+  // 用完必须 revokeObjectURL，否则这块内存一直被占着
+  return URL.createObjectURL(row.blob)
+}
+```
+
+**和 `Cache Storage` 怎么分工**：`Cache Storage` 缓存的是「`Request` → `Response`」这一对，天然适合 `Service Worker` 拦截 `fetch` 做静态资源离线；当你要自己按 `URL` / `hash` 组织、附带业务元数据、或者缓存的对象压根不是 `HTTP` 响应（用户上传的草稿、前端生成的文件）时，用 `IndexedDB` 更顺手。
+
+### 场景三：海量列表的游标分页与索引查询
+
+**问题**：聊天记录、操作日志、离线商品库动辄几万到几十万条。写成 `store.getAll()` 一次全读，等于把整表结构化克隆进内存，主线程直接卡住；用 `slice(offset, offset + 20)` 做分页，底层同样是全量读。
+
+**分析**：`IndexedDB` 的游标是**流式**的——每 `continue()` 一次只取一条，内存占用只和分页大小有关。配合复合索引，可以把扫描范围压到一个连续区间。
+
+```js
+// 复合索引：会话内按时间排序
+store.createIndex('by_conversation_time', ['conversationId', 'createdAt'])
+
+// 按会话倒序取一页，不依赖 offset
+async function pageMessages(db, conversationId, beforeTime = Date.now(), size = 20) {
+  const tx = db.transaction('messages', 'readonly')
+  const index = tx.objectStore('messages').index('by_conversation_time')
+  // 排除 beforeTime 本身，避免翻页时首尾重复
+  const range = IDBKeyRange.bound(
+    [conversationId, 0],
+    [conversationId, beforeTime],
+    false,
+    true,
+  )
+
+  const rows = []
+  const request = index.openCursor(range, 'prev')
+  request.onsuccess = () => {
+    const cursor = request.result
+    if (!cursor || rows.length >= size) return
+    rows.push(cursor.value)
+    cursor.continue()
+  }
+  await txDone(tx)
+  return rows.reverse() // 游标倒序取出，翻回正序展示
+}
+```
+
+**两个容易被忽略的点**：
+
+- **复合索引只有最左连续前缀能被范围查询命中**。`['conversationId', 'createdAt']` 能服务「某会话 + 时间段」，但只按 `createdAt` 查就退化不了——想两个维度都快，就建两条索引，和 MySQL 联合索引的左前缀规则同理。
+- **计数用 `index.count(range)`**，不要捞出全部再 `.length`；总数、未读数这类统计，`count` 只遍历索引不克隆记录。
+
+### 场景四：本地数据集筛选与聚合
+
+**问题**：后台报表页要先拉多个接口的数据做本地合并，用户每改一次筛选条件就全量重算，几十万行数据每算一次都要重新请求或全表遍历。
+
+**分析**：把「数据源」和「视图」拆开——大结果集一次性落库，之后的筛选只走索引区间，聚合用游标累加，内存占用与结果集大小无关。
+
+```js
+// 复合索引 ['shopId', 'createdAt']，按店铺 + 时间段取
+const range = IDBKeyRange.bound([shopId, startAt], [shopId, endAt])
+
+let count = 0
+let amount = 0
+const tx = db.transaction('orders', 'readonly')
+const request = tx.objectStore('orders').index('by_shop_time').openCursor(range)
+request.onsuccess = () => {
+  const cursor = request.result
+  if (!cursor) return
+  count += 1
+  amount += cursor.value.amount // 边遍历边累加，不把行留在内存里
+  cursor.continue()
+}
+await txDone(tx)
+```
+
+这条路的边界要清楚：`IndexedDB` 的查询能力只到「索引 + 键范围 + 游标」，没有 `JOIN`、没有 `GROUP BY`、没有聚合函数。真要做多维分析，应该上 `SQLite`（WASM + `OPFS`）或 `DuckDB-WASM`，而不是在游标里硬写业务聚合。
+
+### 场景五：编辑器草稿与版本历史
+
+**问题**：富文本、低代码画布、思维导图的文档树动辄几 `MB`，`localStorage` 的 `5MB` 上限和同步写入都扛不住；而且自动保存如果只保留最新一份，用户误删后无法回退。
+
+**分析**：`IndexedDB` 适合「多版本快照」这种写入频繁、需要按时间倒序取最近若干条的数据。做法是**不覆盖**，每次自动保存写一条新记录，`id` 里带上时间戳，再用复合索引取最近 N 个版本，旧版本用游标批量删除。
+
+```js
+db.createObjectStore('docVersions', { keyPath: 'id' })
+  .createIndex('by_doc_time', ['docId', 'savedAt'])
+
+async function saveVersion(db, docId, snapshot) {
+  const tx = db.transaction('docVersions', 'readwrite')
+  tx.objectStore('docVersions').put({
+    id: `${docId}:${Date.now()}`,
+    docId,
+    snapshot, // 结构化文档树，几 MB 也能存
+    savedAt: Date.now(),
+  })
+  await txDone(tx)
+}
+```
+
+这样的组合还有额外收益：**本地落库比网络快一个数量级**，可以先写本地、再异步同步到服务端，即使同步失败，用户的编辑成果也不会丢；恢复时甚至可以拿本地版本和服务端版本做冲突对比。
+
+### 常见坑
+
+| 现象 | 原因 | 对策 |
+| --- | --- | --- |
+| 抛 `TransactionInactiveError`，提示事务已结束 | 事务在「没有新请求入队」时自动提交，`await fetch()` 之后再发请求就晚了 | 事务内只做 `IndexedDB` 请求；网络请求放到事务外，回来再开新事务 |
+| 发版后旧页面报错、升级被卡住 | 旧标签页的连接没关闭，`versionchange` 无人响应 | 监听 `versionchange` 立即 `db.close()`，新连接监听 `blocked` 提示用户刷新 |
+| 抛 `DataCloneError` | 存了函数、`Promise`、DOM 节点、`Proxy`（如 Vue 的 `reactive` 对象）、类实例的方法 | 先转纯对象：`toRaw()` / `JSON.parse(JSON.stringify())`，类实例只存字段 |
+| 批量导入很慢，页面还卡 | 每条记录一个事务，事务提交是主要开销；大对象的结构化克隆在主线程 | 单事务内批量 `put`（快一个数量级以上）；分片提交，别一次几十万条 |
+| 数据莫名消失 | 无痕模式隔离、`Safari` 对长期未访问站点的脚本存储清理、磁盘压力淘汰 | `navigator.storage.persist()` 申请持久化，关键数据必须回写服务端 |
+| 抛 `QuotaExceededError` | 超出同源配额 | 写入前用 `navigator.storage.estimate()` 看 `usage / quota`，超限时先清理旧数据 |
+| 多个标签页数据不一致 | 每个标签页各自持有连接，没有自动同步机制 | `BroadcastChannel` 广播「数据已变更」，其他页面重新读取 |
+
+### 什么时候不该用
+
+- **只是配置项、开关、少量字符串** → `localStorage` 少一层异步，代码短得多。
+- **首屏渲染必须同步拿到的数据** → `IndexedDB` 一定是异步的，无法同步取值，需要骨架屏或服务端直出兜底。
+- **需要 `JOIN`、`GROUP BY`、复杂事务** → `IndexedDB` 不是关系库，用 `SQLite`（WASM + `OPFS`）或 `DuckDB-WASM`。
+- **需要跨标签页实时共享状态** → 用 `BroadcastChannel` 传消息、`IndexedDB` 只负责落库，两者配合而不是让 `IndexedDB` 兼任通信。
+
+## [DOMContentLoaded](https://developer.mozilla.org/zh-CN/docs/Web/API/Window/DOMContentLoaded_event) & [load](https://developer.mozilla.org/zh-CN/docs/Web/API/Window/load_event) & Finish
+
+**`DOMContentLoaded`、`load` 是标准事件，`Finish` 只是 `Chrome DevTools` `Network` 面板底部状态栏的统计值（不是 `Web API`）。三者都从导航开始计时。**
+
+![Chrome DevTools Network 面板底部状态栏：Finish 1.58 s、DOMContentLoaded 427 ms、Load 481 ms](1.png)
+
+- `DOMContentLoaded`：`HTML` 解析到 `</html>`，且所有 `defer` / `type="module"` 脚本下载并执行完成后触发。不等 `async` 脚本、图片、`iframe`，也不等样式表。
+  - 样式表本身不阻塞解析，但会阻塞其后的同步脚本，从而**间接推迟** `DOMContentLoaded`。
+  - 「`DOM` 明明已经建完，事件却迟迟不触发」，通常是还有 `defer` / `module` 脚本没下载执行完。
 
   ```js
   window.addEventListener('DOMContentLoaded', () => {
-    console.log('DOMContentLoaded:', new Date())
+    console.log('DOMContentLoaded:', performance.now())
   })
   ```
 
-- `Load`：页面加载完毕。`DOM` 树构建完成后，继续加载 `html/css` 中的图片等外部资源，加载完成后视为页面加载完毕。
-  `window.onload()` 方法用于在网页加载完毕后立刻执行的操作，即当 `HTML` 文档加载完毕后，立刻执行某个方法。通常用于 `<body>` 元素，在页面完全载入后(包括图片、`css`文件等等)执行脚本代码。
+- `load`：页面**依赖资源**（样式表、脚本、图片、`iframe`）全部加载完成后触发。
+  - 不等 `XHR` / `fetch` 和 `loading="lazy"` 的图片——接口就绪要等请求自己的回调，不能挂在 `load` 上。
+  - `window.onload` 是 `window` 上的事件处理器属性（不是方法），后赋值会覆盖先赋值的；推荐 `addEventListener`，避免覆盖其他 `onload` 处理器。
+  - 脚本若在 `load` 之后才执行，再注册 `load` 监听就永远不会触发。
 
   ```js
-  window.onload = () => { // 对于首页底部某些元素比如地图，大量图片等情况，可以在load之后进行渲染
-    console.log('load:', new Date())
-    this.showMap = true
-  }
   window.addEventListener('load', () => {
-    console.log('load:', new Date())
+    console.log('load:', performance.now())
+    // 首页底部的地图、大量图片等重资源，可以在这里初始化
+    // 若在 Vue 组件中更新状态，请在 mounted 中监听，并通过组件实例更新
   })
   ```
 
-  **`DOMContentLoaded` 会比 `Load` 时间小，两者时间差大致等于外部资源加载的时间。**
+- `Finish`：从导航开始到**最后一个请求完成**的时刻，统计范围包括 `doc`、`img`、`js`、`css`，以及 `XHR` / `fetch`。
+  - `HTTP/1.1` 下同一个域名的并发连接数约 `6` 个（`Chrome` / `Edge` / `Firefox` / `Safari` 都是 `6`，属浏览器实现约定，不是协议规定），请求多了要排队；`HTTP/2` 是单连接多路复用，请求上限由服务端 `SETTINGS_MAX_CONCURRENT_STREAMS`（常见 `100` ~ `128`）决定，不受 `6` 连接限制。
+  - 现状：协议由 `TLS` `ALPN` 协商，同一个浏览器对不同站点可能分别走 `HTTP/1.1` / `HTTP/2` / `HTTP/3`。2026 年主流站点以 `HTTP/2` 为主（约占请求量的一半），`HTTP/3` 约占两成，`HTTP/1.1` 主要剩在机器人、`API` 客户端和老旧服务上，`6` 连接限制更多是理解历史的背景知识。
 
-- `Finish`： 是页面上所有 `http` 请求发送到响应完成的时间，**`HTTP1.0/1.1` 协议限定，单个域名的请求并发量是 `6` 个，即 `Finish` 是所有请求（不只是 `XHR` 请求，还包括 `doc`、`img`、`js`、`css`等资源的请求）在并发量为`6` 的限制下完成的时间**。
+三者的关系：
 
-`Finish` 的时间比 `Load` 大，意味着页面有相当部分的请求量，`Finish` 的时间比 `Load` 小，意味着页面请求量很少，如果页面是只有一个 `html` 文档请求的静态页面，**`Finish`时间基本就等于`HTML`文档请求的时间**。
+- `DOMContentLoaded` 早于 `load`，但**差值只等于「解析结束后仍在下载的那部分外部资源」**，不是外部资源的总耗时：资源与解析并行下载，解析到 `</html>` 时可能只剩最后一点，差值接近 `0` 也很常见。
+- `Finish` 与 `load` 的差值反映的是**`load` 之后是否还有请求**：两者接近，说明 `load` 后基本没有新请求；`Finish` 明显更大，说明还有埋点、接口、懒加载图片这类长尾请求（图中 `Finish: 1.58 s` 远大于 `Load: 481 ms` 即属此类）。
+- `Finish` 略小于 `load` 是正常现象：请求下载完还要解码图片、执行脚本，`load` 才触发。所以**不能用 `Finish` 与 `load` 的差值推断请求量多少**，请求量看 `Network` 面板的请求总数。
+- 请求与解析并行（请求由浏览器进程的网络服务处理，解析在渲染进程主线程），但**并非互不相关**：解析时发现的资源会立即发起请求，同步脚本和样式表会阻塞解析，`defer` 脚本会推迟 `DOMContentLoaded`。
 
-页面发送请求和页面解析文档结构，分属两个不同的线程，所以 `Finish` 时间与 `DOMContentLoaded` 和 `Load` 并无直接关系。
+要拿到精确时间，用 `PerformanceNavigationTiming` 比 `new Date()` 可靠（`new Date()` 受系统时钟调整影响，且与导航起点不是同一基准）：
+
+```js
+const nav = performance.getEntriesByType('navigation')[0]
+console.log('DOMContentLoaded 结束', nav.domContentLoadedEventEnd)
+console.log('load 结束', nav.loadEventEnd)
+console.log('HTML 文档响应结束', nav.responseEnd)
+```
+
+`document.readyState` 可以对照验证：解析中为 `loading`，解析完、`DOMContentLoaded` 即将触发为 `interactive`，资源加载完、`load` 即将触发为 `complete`。
 
 ## [HTTP缓存](https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Caching)
 
@@ -220,37 +499,43 @@ field.addEventListener('change', function () {
 
 ### 强制缓存
 
+缓存按「谁在使用这份副本」分两类：**私有缓存**（浏览器，只服务当前用户）和**共享缓存**（多个用户复用同一份副本，典型是反向代理 `Nginx` / `Varnish` / `Envoy`、`CDN` 边缘节点；公司出口的正向代理也曾是共享缓存，`HTTPS` 普及后基本失效）。代理服务器不一定开缓存，不配置缓存时它只转发请求。
+
+「正向 / 反向」看的是**站在哪一侧**：正向代理代表客户端（浏览器要显式配置，服务器看不到真实客户端），反向代理代表源站（客户端无感知，以为它就是服务器）。
+
 - 方案一：
   - `Expires`：响应头，代表**该资源的过期时间，服务器告诉浏览器**<br/>
-    `GMT` 格式的标椎时间，如：`Wed, 16 Mar 2022 08:46:11 GMT`<br/>
+    `GMT` 格式的标准时间，如：`Wed, 16 Mar 2022 08:46:11 GMT`<br/>
     在这个时间前缓存有效，但如果本地时间被修改，会导致缓存失效。<br/>
-    将 `Expires` 设置为 `-1`，意思是**立即超时，即每次加载资源都会请求 URL**，通过 `Last Modification` 和 `ETag` 来由服务器来判断是否更新。这样就保证了服务器与浏览器资源文件同步。
+    将 `Expires` 设置为 `-1` 或 `0` 时，它都是**非法的 HTTP 日期**，浏览器会按「已过期」处理，效果是每次加载资源都会请求 `URL`，通过 `Last-Modified` 和 `ETag` 来由服务器判断是否更新。`0` 是 `RFC` 明确举的非法值例子，`-1` 在旧配置中也很常见；两者都依赖浏览器对非法值的容错，更规范的做法是使用 `Cache-Control: no-cache`。
 - 方案二：
   - `Cache-Control`：请求/响应头，缓存控制手段，精确控制缓存策略<br/>
     控制相对时间，单位为秒，例如：`max-age=10`，表示**10秒以内，使用缓存到浏览器的资源**<br/>
-    若有`Cache-control`，则以 `Cache-control` 为准，忽略 `Expires`<br/>
+    若响应中有 `Cache-Control: max-age` 或 `s-maxage`，则以它为准，忽略 `Expires`<br/>
   `Cache-Control`：其他可设置的值：
     - `public`：响应**可以被任何对象（包括：发送请求的客户端，代理服务器等）缓存**，即使是通常不可缓存的内容
     - `private`：响应**只能被单个用户缓存，不能作为共享缓存（即代理服务器不能缓存它。）**，私有缓存可以缓存响应内容，比如：对应用户的本地浏览器
-    - `no-cache`：**浏览器不做缓存检查**。在发布缓存副本之前，强制要求缓存把请求提交给原始服务器进行验证 (协商缓存验证)。
-    - `no-stroe`：**不使用任何缓存**。缓存不应存储有关客户端请求或服务器响应的任何内容
+    - `no-cache`：**允许缓存，但每次使用前必须先向原始服务器做协商验证**（即走协商缓存，验证通过才复用本地副本）。注意它不是“不缓存”，完全不存储要用 `no-store`。
+    - `no-store`：**不使用任何缓存**。缓存不应存储有关客户端请求或服务器响应的任何内容
     - `max-age=<seconds>`：设置**缓存存储的最大周期，超过这个时间缓存被认为过期（单位秒）**。与`Expires`相反，**时间是相对于请求的时间**。
-    - `s-maxage=<seconds>`：**缓存服务器对资源缓存的最大时间**。**覆盖`max-age`或者`Expires`头，但是仅适用于共享缓存 (比如各个代理)**，私有缓存会忽略它。
+    - `s-maxage=<seconds>`（`s` = `shared`，共享缓存）：**缓存服务器对资源缓存的最大时间**。**覆盖`max-age`或者`Expires`头，但是仅适用于共享缓存 (比如各个代理)**，私有缓存会忽略它；只写 `s-maxage` 时，浏览器侧就没有明确的有效期。
     - `must-revalidate`：**可以缓存，一旦资源过期（比如已经超过`max-age`）**，在成功向原始服务器验证之前，缓存不能用该资源响应后续请求。
     - `proxy-revalidate`：与 `must-revalidate` 作用相同，但它**仅适用于共享缓存（例如代理），并被私有缓存忽略**。要求缓存服务器针对缓存资源向服务器进行确认。
 
-### 协商缓存（强缓存过期之后会使用协商缓存，协商缓存需要客户端向服务端发送请求，资源未过期则服务端返回304否则返回新的资源）
+### 协商缓存（强缓存过期之后会使用协商缓存，协商缓存需要客户端向服务端发送请求，资源未修改则服务端返回 304，否则返回新的资源）
+
+「强缓存过期」指缓存条目超过了新鲜期（`Cache-Control: max-age` 或 `Expires` 指定的时间），变成陈旧（`stale`），**但不会被删除**，只是不能直接复用，此时才走协商缓存。注意 `Cache-Control: no-cache` 与是否过期无关，每次都要验证；`must-revalidate` 则禁止过期后用陈旧的副本顶替。
 
 - 方案一：
+  - `Last-Modified`：响应头，资源最近修改时间，由服务器告诉浏览器 `GMT格式`。
   - `If-Modified-Since`：请求头，资源最近修改时间，由浏览器告诉服务器。
-  即上次请求时，服务器给浏览器的`Last-Modified`。`If-Modified-Since` 会把 `Last-Modified` 的值发送给服务器，询问服务器在该日期后资源是否有更新，有更新的话就会将新的资源发送回来。
-  - `Last-Modified`：响应头，资源最近修改时间，由服务器告诉浏览器 `GMT格式`
+    即上次响应时服务器给浏览器的 `Last-Modified`。`If-Modified-Since` 会把 `Last-Modified` 的值发送给服务器，询问服务器在该日期后资源是否有更新，有更新的话就会将新的资源发送回来。
 - 方案二：
-  - `Etag`：响应头，资源标识，**由服务器告诉浏览器**
-    **对比文件内容，即资源内容变了，Etag才变；资源不变，Etag不变**，类似于资源内容的唯一标识。
+  - `ETag`：响应头，资源版本标识，**由服务器告诉浏览器**
+    `ETag` 的具体生成方式由服务器决定：如果由内容哈希生成，内容变则 `ETag` 变；如果由 `mtime + size` 生成（如 `Nginx` 默认实现），内容变但 `mtime/size` 不变时 `ETag` 可能不变，`mtime` 变而内容不变时 `ETag` 也会变。内容哈希最可靠，`mtime + size` 在多机部署或同一秒内修改时可能失效。
   - `If-None-Match`：请求头，缓存资源标识，**由浏览器告诉服务器**
-    即上次请求时，服务器给浏览器的 `Etag`，如果 `If-None-Match` 和资源的 `Etag` 一致，服务器返回 `304`（继续使用本地缓存）。
-    `If-None-Match` 会将当前 `ETag` 发送给服务器，询问该资源 `ETag` 是否变动，有变动的话就将新的资源发送回来。并且 ETag 优先级比 `Last-Modified` 高。
+    即上次请求时，服务器给浏览器的 `ETag`，如果 `If-None-Match` 和资源的 `ETag` 一致，服务器返回 `304`（继续使用本地缓存）。
+    `If-None-Match` 会将当前 `ETag` 发送给服务器，询问该资源 `ETag` 是否变动，有变动的话就将新的资源发送回来。并且 `ETag` 优先级比 `Last-Modified` 高。
     若有 `If-None-Match`，则忽略 `If-Modified-Since`，除非服务器不支持 `If-None-Match`。
 
 ### better方案
@@ -258,7 +543,7 @@ field.addEventListener('change', function () {
 <br/>
 
 一般都是输入网址，访问一个 `html` 文件，`html` 文件引入 `js`、`css` 和图片等资源。
-方案：**禁止html文件缓存，每次访问html都去请求服务器，这样每次浏览器都能拿到最新的html资源。当js内容更新时，修改html引入的js文件的版本号**。
+方案：**HTML 使用 `Cache-Control: no-cache`（允许缓存，但每次使用前都向服务器协商），这样每次访问都能拿到最新的 HTML。当 JS/CSS 内容更新时，修改 HTML 中引入的文件名或版本号**。
 
 例如：
 
@@ -270,27 +555,40 @@ field.addEventListener('change', function () {
 - 再次访问 `html`，`js` 文件的版本还是 `0.0.1`，则使用本地缓存
 - 再次访问时，`js` 文件版本变为 `0.0.2`，则下载版本 `0.0.2` 的 `js` 文件
 - 如此循环往复
-除了以版本号来区分，也可以用 `MD5hash` 值来区分
+
+除了版本号，也可以用内容哈希（`content hash`）来区分：值由文件内容算出，内容变则哈希随之变，例如 `app.a1b2c3d4.js`，具体见下文「情况B」。
 
 ### 应用实例
 
 <br/>
 
-在实际的网站开发中，线上环境通常会有出现 `CSS`、`JS` 更新，若服务器端已更新，而浏览器还是在使用缓存而不同步，将出现页面展示或 `JS` 异常等问题，为了保证浏览器能及时同步资源，我们可以这样做：
+在实际的网站开发中，线上环境通常会出现 `CSS`、`JS` 更新，若服务器端已更新，而浏览器还是在使用缓存而不同步，将出现页面展示或 `JS` 异常等问题，为了保证浏览器能及时同步资源，我们可以这样做：
 
-- 将 `Expires` 设置为 `-1，`意思是**立即超时**，即每次加载资源都会请求 `URL`，通过 `Last Modification` 和 `ETag` 来由服务器来判断是否更新。这样就保证了服务器与浏览器资源文件同步。
-- 上面的方法虽然同步了，但是也使所有资源文件每次都将访问服务器，而建立连接，本来就会有时间损耗。
+- 将 `Cache-Control` 设置为 `no-cache`（或把 `Expires` 设为 `0` / `-1`），意思是**每次使用缓存前都向服务器协商**：浏览器带上 `If-None-Match` / `If-Modified-Since`，服务器与自己的 `ETag` / `Last-Modified` 比对，一致返回 `304`，不一致返回新资源。这样就保证了服务器与浏览器资源文件同步。
+  - `Expires` 的 `0` 和 `-1` 都构不成合法 `HTTP` 日期，按 `RFC` 规定会被视为「已过期」（`0` 就是规范举的例子），但可读性差，规范写法仍是 `Cache-Control: no-cache`。
+  - 两个校验器通常同时存在（也可以只给一个），并非二选一；都在时 `ETag` 优先——请求里只要有 `If-None-Match` 则 `If-Modified-Since` 就会被忽略。
+- 上面的方法虽然同步了，但是也使所有资源文件每次都要访问服务器，重新建立连接本身就有时间损耗。
 
 ### 改进如下
 
 <br/>
 
-将 `Expires` 设为一年或者更长 ，则浏览器不会主动请求 `URL`。但在 `URL` 后面加上类似时间戳的参数
-例如：`https://www.test.com?time=1676257395166`，后面跟的参数其实是没有实际意义的，但是，**每次在我们需要客户端同步对应文件时，仅需要修改对应文件 URL 的 time 参数即可，浏览器发现 URL 为新 URL，将即刻更新**。
+把**入口 `HTML`** 的 `Cache-Control` 设为 `no-cache`（或较短的 `max-age`），保证每次访问都能拿到最新的资源引用；**其他静态资源**（`JS`、`CSS`、图片等，`URL` 带内容哈希或版本号）的 `max-age` 设得尽量长（常见是一年；有版本号时 `30` 天也够用），正常导航下浏览器会直接使用缓存、连协商都省掉。反之，若把 `HTML` 也设成长缓存，页面里引用的资源就永远换不掉。
 
-百度、淘宝等对 JS、CSS 缓存处理用的基本都是上面的策略，这样做的好处是：
+资源更新时，改的是**资源自身 URL**，不是页面 `URL`。例如 `https://test.com/app.js?time=1676257395166`，这个参数服务端并不需要处理，作用只是改变缓存键：每次需要客户端同步某个文件时，只改该文件的 `URL` 参数，浏览器发现这是新 `URL`，就不会命中旧缓存。
 
-- **浏览器默认任何时候都仅使用缓存，提升了加载速度。而当文件需要更新时，通过修改参数又能让浏览器及时更新**。
+换 `URL` 有两种写法：写进**文件名或路径**（内容哈希如 `app.a1b2c3d4.js`，或版本目录如 `.../1.11.41/js/main.js`），或者加 `query` 参数（`?time=` / `?v=`）。前者不依赖 `CDN` 配置；后者要求 `CDN` 把 `query string` 计入缓存键，否则不同版本会共用一份 `CDN` 缓存。
+
+这样做的好处是：
+
+- **其他静态资源一直走缓存、不用协商，加载最快；需要更新时只更换 URL，就能让浏览器立刻拿到新文件**。
+
+::: tip 服务端定策略，客户端执行
+- 请求头也能带 `Cache-Control`：普通刷新会让浏览器带 `max-age=0` 之类的请求指令去验证，`Ctrl+Shift+R` 或禁用缓存则直接绕过。
+- 响应里完全没写 `Cache-Control` 时，浏览器按 `Last-Modified` 距今时间的约 `10%` 做**启发式缓存**，所以 `HTML` 必须显式给 `no-cache`。
+- 同一份头在不同缓存上解读不同：`s-maxage` 只对 `CDN`/代理生效，`private` 禁止 `CDN` 缓存，`immutable` 是浏览器扩展指令而非标准指令。
+- 前端唯一能自己定义缓存策略的入口是 `Service Worker` 的 `Cache API`（`Workbox`）；`<meta http-equiv="Cache-Control">` 现代浏览器基本忽略。
+:::
 
 ### 核心原理：URL 作为缓存键
 
@@ -306,9 +604,11 @@ field.addEventListener('change', function () {
 #### 1. 长期缓存设置
 
 ```http
-# 服务器响应头
-Cache-Control: max-age=31536000  # 一年
-Expires: Mon, 01 Jan 2024 00:00:00 GMT
+# 服务器响应头（推荐）
+Cache-Control: public, max-age=31536000
+
+# 可选：兼容 HTTP/1.0 缓存；与 max-age 同时存在时以 max-age 为准
+Expires: Fri, 31 Dec 2027 23:59:59 GMT
 ```
 
 #### 2. 文件更新机制
@@ -343,11 +643,13 @@ Expires: Mon, 01 Jan 2024 00:00:00 GMT
 // webpack.config.js
 module.exports = {
   output: {
-    filename: '[name].[hash].js', // 根据内容生成哈希
-    chunkFilename: '[name].[hash].js'
+    filename: '[name].[contenthash].js', // 根据文件内容生成哈希
+    chunkFilename: '[name].[contenthash].js'
   },
 };
 ```
+
+`Vue CLI 3+` 的生产环境默认就是 `[contenthash:8]`；老项目如果显式配置了 `[hash]` 或 `[chunkhash]`，语法上仍可用，但它们是 `compilation/chunk` 级 `hash`，长期缓存效果不如 `[contenthash]`。
 
 #### 构建结果
 
@@ -363,11 +665,13 @@ dist/
 #### Nginx 配置
 
 ```nginx
-location ~* \.(js|css|png|jpg|jpeg|gif|ico)$ {
+location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|webp|avif|woff2?)$ {
     expires 1y;
     add_header Cache-Control "public, immutable";
 }
 ```
+
+`expires 1y` 已经会生成 `Cache-Control: max-age=31536000` 和 `Expires`；再 `add_header` 会多一条 `Cache-Control`，浏览器会合并，功能正常。若想只保留一条，可改为 `add_header Cache-Control "public, max-age=31536000, immutable";` 并去掉 `expires`。
 
 #### 关键点：`immutable` 标记
 
@@ -375,7 +679,7 @@ location ~* \.(js|css|png|jpg|jpeg|gif|ico)$ {
 Cache-Control: public, max-age=31536000, immutable
 ```
 
-告诉浏览器：在缓存有效期内，这个资源**永远不会改变**，无需验证。
+告诉浏览器：在缓存有效期内，这个资源**永远不会改变**，无需验证。`immutable` 只适用于 **URL 会随内容或发版变化**的资源（内容哈希文件名，或版本号路径），`URL` 固定时不要使用，否则发版后用户可能一年都拿不到新文件。
 
 ### 更新传播流程
 
@@ -422,19 +726,20 @@ Cache-Control: public, max-age=31536000, immutable
 
 ### 注意事项
 
-1. **HTML 文件不能长期缓存**
+1. **HTML 文件不应长期强缓存**
    ```nginx
    location / {
        index index.html;
        try_files $uri $uri/ =404;
-       # HTML 不设置长期缓存或缓存时间很短
-       expires 1h;
+       # 允许缓存，但每次使用前协商：expires -1 会输出 Cache-Control: no-cache
+       expires -1;
+       # 等价写法：add_header Cache-Control "no-cache";
    }
    ```
 
-2. **确保旧版本清理**
-   - 定期清理服务器上的旧哈希文件
-   - 使用 `CI/CD` 自动化清理
+2. **确保旧版本清理，但保留回滚窗口**
+   - 不要在新版本部署后立刻删除旧哈希文件：仍停留在旧 `HTML` 的用户会请求旧资源，删早了会出现 `404` / `ChunkLoadError`
+   - 至少保留几天（覆盖用户可能停留的旧页面），再用 `CI/CD` 定期清理
 
 3. **回滚策略**
    - 保留最近几个版本的文件
@@ -450,4 +755,18 @@ Cache-Control: public, max-age=31536000, immutable
 - **将缓存控制从 HTTP 头转移到文件名/URL**，实现更精确的控制
 - **完美平衡了缓存效率与更新及时性**
 
-这就是为什么现代大型网站（百度、淘宝、Google 等）都能在保持极快加载速度的同时，确保用户总能获得最新版本的原因。
+实测看到的共性是「`HTML` 不长缓存 + 其他静态资源长缓存」，但 `TTL`（缓存有效期，对应 `max-age`）和「换 `URL` 的方式」各家不同：
+
+| 站点 | `HTML` | `JS` / `CSS` | 图片 | 换 `URL` 的方式 |
+| --- | --- | --- | --- | --- |
+| 百度 | 不返回缓存头（等效不可缓存） | `max-age=31536000`（`1` 年） | `max-age=31536000`（`1` 年；部分图片 `315360000`，`10` 年） | 文件名内容哈希，如 `ubase_sync-d600f57804.css` |
+| 淘宝 | `max-age=0`（`0` 秒，每次协商），`s-maxage` 约 `100~140` 秒（约 `2` 分钟，浮动） | `max-age=2592000`（`30` 天），`s-maxage=86400`（`1` 天） | `max-age=31536000`（`1` 年） | `JS` / `CSS` 路径版本号 `.../1.11.41/`；图片用上传 `ID` |
+| Google | `private, max-age=0`（`0` 秒），`Expires: -1`（无效日期，视为过期） | `xjs`：`public, immutable, max-age=31536000`（`1` 年）；`gstatic` 无 `immutable` | `public, max-age=31536000`（`1` 年，无 `immutable`） | 版本化路径 `k=xjs.hd.zh...`；图片文件名无版本 |
+
+再从实际效果看：重载后三家的 `JS` / `CSS` 都直接命中缓存（`transferSize` 为 `0`，无网络请求）；`HTML` 则是百度、Google 全量重下（无校验器，`200`），淘宝带 `If-None-Match` 协商——内容未变返回 `304`，变了返回新的 `200`。头信息与真实行为一致。
+
+所以共性只有两条：`HTML` 不能长缓存、其他静态资源要长缓存；具体 `TTL` 和用「内容哈希」还是「版本号」取决于构建与发布方式，没有唯一标准。这不是「永远最新」的保证——`HTML` 仍要靠 `no-cache` 或短缓存及时协商。
+
+::: tip 延伸阅读
+`ETag` 强/弱校验器、`304` 响应规则、`Vary`、`immutable`、`stale-while-revalidate` 见 [Note 9 · 重定向状态码与协商缓存](/http/notes/No.9)。
+:::

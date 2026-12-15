@@ -145,7 +145,7 @@ function handleUserActivity () {
   userStore.updateActivityTime()
 }
 // 存储事件处理（跨标签页同步活动状态）
-function handleStorageEvent () {
+function handleStorageEvent (e: StorageEvent) {
   if (e.key === 'lastActivityTime' && e.newValue) {
     // 其他标签页更新了活动时间
     userStore.lastActivityTime = parseInt(e.newValue)

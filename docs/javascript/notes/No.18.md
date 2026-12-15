@@ -41,8 +41,20 @@
 | `XHR` 回调（通过事件回调触发） | 网络请求 | 浏览器 |
 | `DOM` 事件回调（交互事件） | `click`, `scroll` | 浏览器 |
 | `setImmediate` | `setImmediate(() => {})` | `Node.js` |
-| `requestAnimationFrame` | 动画帧回调 | 浏览器 |
-| `requestIdleCallback` | 空闲回调，在主线程空闲时执行 | 浏览器 |
+
+::: tip
+`requestAnimationFrame` 与 `requestIdleCallback` **既不是微任务，也不属于宏任务队列**：
+
+| API | 规范位置 | 性质 |
+|--|--|--|
+| `requestAnimationFrame` | 渲染步骤 `run the animation frame callbacks` | 渲染时机，微任务清空后、绘制前 |
+| `requestIdleCallback` | 空闲任务 `idle task` | 低优先级任务，有 `deadline`，可能被无限推迟 |
+
+- rAF 回调内产生的微任务会在**本次绘制前**清空（`rAF → 微任务 → style/layout/paint`），不会拖到下一帧
+- rAF 与 `setTimeout` 的先后**无保证**：前者取决于浏览器何时决定渲染，后者取决于定时器何时到期（`0ms` 也会被钳制到最小延迟）；页面隐藏时 rAF 完全不执行，而定时器仍会执行
+- 能确定的是「**进入渲染步骤之前排队的微任务**一定早于 rAF」，而非「所有微任务都早于 rAF」——rAF 回调内新产生的微任务排在它之后（见上一条）
+- 二者都不进微任务队列，而微任务队列会**一次性清空到空**，因此它们永远不会插到连续的 `Promise.then` 之间
+:::
 
 #### 3. 示例
 
@@ -77,9 +89,9 @@ console.log("同步任务 2")
 | `Promise` 回调 | `Promise.then`/`catch`/`finally` | `浏览器、Node.js` |
 | `async/await` | `async` 函数中的 `await` 后面的代码会被放入微任务队列 | `浏览器、Node.js` |
 | `Fetch API` 的回调（通过 `Promise` 触发） | `fetch("https://api.example.com/data").then(() => {   console.log("Fetch 回调（微任务）") })` | 浏览器 |
-| `process.nextTick` | `process.nextTick(() => {})` | `Node.js` |
+| `process.nextTick` | `process.nextTick(() => {})`（独立队列，优先于 Promise 微任务） | `Node.js` |
 | `MutationObserver` | `DOM` 变更观察回调 | 浏览器 |
-| `queueMicrotask` | 将微任务（microtask）加入队列 | 浏览器、`Node.js（v11+）`
+| `queueMicrotask` | 将微任务（microtask）加入队列 | 浏览器、`Node.js（v11+）` |
 
 :::tip 备注
 `async/await` 是 `Promise` 的语法糖，两者的行为在微任务层面完全一致
@@ -192,7 +204,7 @@ Promise.resolve().then(() => {
 
 ### 六、关键总结
 
-1. **事件循环流程**：同步任务 → 微任务 → 宏任务 → UI渲染（浏览器）。
+1. **事件循环流程**：取一个宏任务执行（首次为整体同步脚本） → 清空微任务队列 → 渲染 → 取下一个宏任务。
 2. **微任务优先级更高**：确保与当前逻辑紧密相关的任务优先完成。
 3. **避免阻塞**：长时间运行的微任务会阻塞渲染和后续任务，需谨慎使用。
 
@@ -338,7 +350,44 @@ requestIdleCallback(callback, options)
 
 - `callback`
 
-  一个在事件循环空闲时即将被调用的函数的引用。函数会接收到一个名为 `IdleDeadline` 的参数，这个参数可以获取当前空闲时间以及回调是否在超时时间前已经执行的状态。
+  一个在事件循环空闲时即将被调用的函数的引用。函数会接收到一个 `IdleDeadline` 对象，用来判断还剩多少空闲时间，以及本次回调是否因超时被强制执行。
+
+  `IdleDeadline` 由浏览器创建、只读且无构造函数，结构如下：
+
+  | 成员 | 类型 | 说明 |
+  |--|--|--|
+  | `didTimeout` | `boolean` | 本次回调是否因 `options.timeout` 到期而被强制执行 |
+  | `timeRemaining()` | `() => DOMHighResTimeStamp` | 当前空闲周期的**预估剩余毫秒数**（浮点数）；空闲期已结束、或 `didTimeout` 为 `true` 时返回 `0` |
+
+  ```ts
+  interface IdleDeadline {
+    readonly didTimeout: boolean
+    timeRemaining: () => number
+  }
+  ```
+
+  典型用法需分两支：被超时强推时不做切片，有空闲预算时才循环消费任务：
+
+  ```js
+  const tasks = [
+    () => console.log("task 1"),
+    () => console.log("task 2"),
+    () => console.log("task 3"),
+  ]
+
+  function runIdle(deadline) {
+    if (deadline.didTimeout) {
+      tasks.shift()?.() // timeRemaining() 恒为 0，只做最关键的一步
+    } else {
+      while (deadline.timeRemaining() > 0 && tasks.length) {
+        tasks.shift()?.()
+      }
+    }
+    if (tasks.length) requestIdleCallback(runIdle) // 还有剩余任务就重新调度
+  }
+
+  requestIdleCallback(runIdle, { timeout: 1000 })
+  ```
 
 - `options` <Tag :bordered="false" color="cyan">可选</Tag>
   包括可选的配置参数。具有如下属性：
@@ -349,3 +398,9 @@ requestIdleCallback(callback, options)
 <br/>
 
 一个 `ID`，可以把它传入 `Window.cancelIdleCallback()` 方法来结束回调。
+
+::: warning 兼容性与兜底
+
+- Chrome 单次 `deadline` 上限约 `50ms`，长任务必须切片处理
+- Safari 支持较晚，生产环境需降级：用 `MessageChannel` / `setTimeout` 分片替代（React Scheduler 即如此）
+:::

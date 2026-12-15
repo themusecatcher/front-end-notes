@@ -71,7 +71,7 @@
 
 - 计算属性 vs 侦听属性
 
-当你有一些数据需要随着其它数据变动而变动时，你很容易滥用 watch——特别是如果你之前使用过 AngularJS。然而，通常更好的做法是使用计算属性而不是命令式的 watch 回调。
+当你有一些数据需要随着其它数据变动而变动时，你很容易滥用 watch——特别是如果你之前使用过 AngularJS。然而，通常更好的做法是使用计算属性而不是命令式的 `watch` 回调。
 
 ```html
 <div id="demo">{{ fullName }}</div>
@@ -270,36 +270,40 @@ computed: {
 
   ```sass
   .m-theme {
-    background: var($themeColor);
+    background: $themeColor;
   }
   ```
 
 ## `Vue` 中的 `v-for` 循环为什么 `key` 不建议使用 `index`
 
-在 `Vue` 中使用 `v-for` 循环时，**不推荐用 `index` 作为 `key`** 的主要原因与 Vue 的 **虚拟 DOM 的 Diff 算法** 和 **组件状态管理** 机制有关。
+在 `Vue` 中使用 `v-for` 循环时，**不推荐用 `index` 作为 `key`** 的主要原因与 `Vue` 的 **虚拟 DOM 的 Diff 算法** 和 **组件状态管理** 机制有关。
 
 ### 一、核心问题：`index` 的不稳定性
 
 <br/>
 
-当列表数据动态变化时（如排序、插入或删除元素），`index` **会发生变化**，但 `Vue` 会基于 `key` 来复用已有的 `DOM` 节点。这可能导致：
+当列表数据动态变化时（如排序、插入或删除元素），同一个数据项对应的 `index` **会变化**，而 `Vue` 按 `key` 复用 `DOM` 节点——用 `index` 作 `key`，等于让「第几个位置」而不是「哪条数据」成为复用的依据（在 `diff` 上几乎等价于不写 `key`）。这可能导致：
 
 #### 1. **组件状态错乱**
 
-- **场景**：列表项包含有状态的子组件（如输入框、复选框等）。  
-- **问题**：如果 `key` 是 `index`，当列表顺序变化时，`Vue` 会错误地复用旧节点，导致组件状态与数据不匹配。
+- **场景**：列表项渲染了带**内部状态**的组件（组件自己的 `data`，或未同步回数据的原生输入框）。  
+- **问题**：`key` 是 `index` 时，`Vue` 按位置复用组件实例，实例的内部状态留在原位，而 `item` 已换成另一条数据，导致组件状态与数据不匹配。
 
 **示例**：
 
 ```vue
+<!-- Parent.vue -->
 <template>
   <div v-for="(item, index) in list" :key="index">
-    <input v-model="item.value"> <!-- 输入框的状态与 item 绑定 -->
+    <ItemInput :item="item" />
   </div>
 </template>
 
 <script>
+import ItemInput from './ItemInput.vue'
+
 export default {
+  components: { ItemInput },
   data() {
     return {
       list: [
@@ -309,7 +313,6 @@ export default {
     }
   },
   mounted() {
-    // 反转列表后，输入框的 DOM 被复用，但状态未更新！
     setTimeout(() => {
       this.list.reverse()
     }, 2000)
@@ -318,17 +321,38 @@ export default {
 </script>
 ```
 
-- **结果**：反转列表后，输入框的 `DOM` 节点会被复用，但 `Vue` 认为 `key`（`index`）对应的节点未变化，导致输入框的显示值与实际数据错位。(`DOM` 元素原地复用，并没有改变，只是将数据进行了变动)
+```vue
+<!-- ItemInput.vue -->
+<template>
+  <div>
+    <input v-model="draft"> <!-- 输入内容存在组件自己的 data 里，不回写 item -->
+    <span>{{ item.value }}</span>
+  </div>
+</template>
+
+<script>
+export default {
+  props: ['item'],
+  data() {
+    return { draft: '' }
+  }
+}
+</script>
+```
+
+- **结果**：反转列表后，第 `1` 个子组件实例被原地复用，`draft` 仍是原来输入的内容，但它的 `item` 已经换成 `B`，输入框与标签对不上；把 `key` 换成 `item.id` 后，实例会跟着数据一起移动，状态不会错位。
+
+**注意**：`v-model` 直接绑在 `item.value` 上的输入框不会出现这个问题——它受数据控制，`patch` 时会用新值改写 `el.value`；只有组件内部 `data`、未同步回数据的原生输入这类「`Vue` 不掌控的临时状态」才会错位。
 
 #### 2. **性能下降**
 
 - **场景**：列表频繁增删或重新排序。  
-- **问题**：`index` 变化会导致 `Vue` 强制重新渲染所有后续节点（因为 `key` 不唯一且不稳定），无法高效复用 `DOM`。
+- **问题**：`index` 作 `key` 时，`key` 恒等于位置，`Vue` 识别不出「哪个元素移动了」，只能按位置逐个 `patch`：反转 `3` 项时位置变化的 `2` 项都会重新渲染，头部插入时后面所有项都会重新渲染。`DOM` 节点本身仍然被复用，代价是多做了无谓的更新；用稳定 `key` 时这些组件只会被移动，不会重新渲染。
 
-#### 3. **动画异常**
+#### 3. **过渡动画失效**
 
 - **场景**：列表项带有过渡动画（如 `<transition-group>`）。  
-- **问题**：`index` 变化可能导致 `Vue` 无法正确追踪元素位置，动画效果异常。
+- **问题**：`<transition-group>` 的 `move` 过渡依赖「元素是否被移动」来判断，而 `index` 作 `key` 时元素只会原地复用、内容被替换，不会被判定为移动，`move` 过渡因此不触发；只有稳定 `key` 下元素真正移动时，过渡才会播放。
 
 ### 二、为什么推荐用唯一标识符（如 `id`）？
 
@@ -343,9 +367,10 @@ export default {
 **改进后的代码**：
 
 ```vue
+<!-- Parent.vue -->
 <template>
   <div v-for="item in list" :key="item.id"> <!-- 用唯一 id 作为 key -->
-    <input v-model="item.value">
+    <ItemInput :item="item" />
   </div>
 </template>
 ```
@@ -357,7 +382,7 @@ export default {
 如果同时满足以下条件，可以临时使用 `index`：
 
 1. **列表是静态的**（无排序、增删操作）。
-2. **列表项无内部状态**（如纯展示文本）。
+2. **列表项的状态都来自数据**（纯展示文本，或 `v-model` 直接绑在 `item` 上）。
 3. **无过渡动画需求**。
 
 但依然建议优先使用唯一标识符！
@@ -366,8 +391,8 @@ export default {
 
 | 场景 | 使用 `index` 的后果 | 使用 `id` 的优势 |
 |--|--|--|
-| 列表动态排序/增删 | 状态错乱、性能下降 | 精准更新、高效复用 |
-| 列表项包含子组件状态 | 子组件状态与数据错位 | 状态与数据严格对应 |
-| 过渡动画（`<transition-group>`）| 动画异常 | 动画平滑正确 |
+| 列表动态排序/增删 | 有内部状态时状态错乱；位置变化的项都要重新 `patch` | 精准识别增删移，未变化的项不重渲染 |
+| 列表项包含子组件内部状态 | 子组件状态与数据错位 | 状态与数据严格对应 |
+| 过渡动画（`<transition-group>`）| `move` 过渡不触发 | 元素移动，过渡正常 |
 
-**最佳实践**：始终使用数据项的唯一标识符（如 `id`）作为 `key`，避免使用 `index`。
+**最佳实践**：优先使用数据项的唯一标识符（如 `id`）作为 `key`；纯静态、无内部状态的列表可以临时用 `index`，但要清楚它在 `diff` 上基本等价于「不写 `key`」。
