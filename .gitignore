@@ -27,3 +27,8 @@ coverage
 *.njsproj
 *.sln
 *.sw?
+
+# vitepress build artifacts
+.vitepress/cache/
+.vitepress/dist-check/
+docs/.vitepress/cache/
