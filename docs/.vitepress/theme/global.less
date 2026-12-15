@@ -121,6 +121,11 @@
     color: var(--vp-c-text-1);
   }
 }
+/* 表格首列保持单行：VitePress 的自动表格布局会把中文首列压到 1 个字宽，导致逐字竖排 */
+.vp-doc table th:first-child,
+.vp-doc table td:first-child {
+  white-space: nowrap;
+}
 /* Transition by color instead of opacity */
 .dark .vp-doc .custom-block a {
   transition: color 0.25s;

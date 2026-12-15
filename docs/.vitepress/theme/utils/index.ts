@@ -16,7 +16,8 @@ export function useResizeObserver(
   callback: ResizeObserverCallback,
   options: object = {}
 ): { start: () => void; stop: () => void } {
-  const isSupported = useSupported(() => window && 'ResizeObserver' in window)
+  // SSR（构建期）没有 window，必须先判断环境再访问
+  const isSupported = useSupported(() => typeof window !== 'undefined' && 'ResizeObserver' in window)
   let observer: ResizeObserver | undefined
   const stopObservation = ref(false)
   const targets = computed(() => {
