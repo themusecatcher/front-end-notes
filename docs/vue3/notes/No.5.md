@@ -1,6 +1,6 @@
 # Note 5
 
-<BackTop />
+<va-back-top />
 
 ## `Vue3` [通用优化](https://cn.vuejs.org/guide/best-practices/performance.html#general-optimizations)
 

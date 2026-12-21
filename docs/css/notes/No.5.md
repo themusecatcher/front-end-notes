@@ -1,6 +1,6 @@
 # Note 5
 
-<BackTop />
+<va-back-top />
 
 ## 表格详情页样式
 

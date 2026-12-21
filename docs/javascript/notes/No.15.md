@@ -1,6 +1,6 @@
 # Note 15
 
-<BackTop />
+<va-back-top />
 
 ## 在 `for` 循环中使用 `setTimeout` 延迟输出时，回调函数对循环变量的引用涉及闭包
 

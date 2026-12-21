@@ -1,6 +1,6 @@
 # Note 4
 
-<BackTop />
+<va-back-top />
 
 ## [虚拟 DOM](https://cn.vuejs.org/guide/extras/rendering-mechanism#virtual-dom)
 
@@ -311,3 +311,156 @@
 - **卸载顺序**：父组件开始卸载 → 子组件卸载 → 父组件完成卸载。  
 
 `Vue2` 和 `Vue3` 的生命周期顺序一致，差异主要在钩子命名与书写方式（组合式 API 用 `onXxx` 注册，初始化逻辑放在 `setup()`），核心调度逻辑没有变化。
+
+## `effectScope`、`onScopeDispose` 与 `onUnmounted`：作用域与清理对比
+
+`onScopeDispose`、`effectScope` 和 `onUnmounted` 经常被放在一起讨论，但它们并不在同一层：`effectScope` 负责**创建和管理一组响应式副作用的作用域**，`onScopeDispose` 在**作用域停止**时执行清理，`onUnmounted` 则是**组件实例卸载后**触发的生命周期钩子。理解三者的关键是：**每个组件实例内部都有一个独立的 `EffectScope`，`setup()` 就在这个作用域中执行**。
+
+### 各自定位
+
+| API | 绑定对象 | 触发时机 | 组件外可用 | 典型用途 |
+| --- | --- | --- | --- | --- |
+| `onUnmounted()` | 组件实例 | 组件实例卸载完成后（子组件已卸载、相关响应式副作用已停止） | ❌ 仅 `setup()` 同步阶段 | 清理组件内的定时器、事件监听、连接等 |
+| `onBeforeUnmount()` | 组件实例 | 组件即将卸载，实例仍完全可用 | ❌ 仅 `setup()` 同步阶段 | 需要访问 `DOM` / 实例 / 仍在运行的 watcher 的收尾，如释放层级、恢复滚动位置 |
+| `onScopeDispose()` | 当前活跃的 `EffectScope` | 所属作用域停止时；组件内位于 `onBeforeUnmount` 之后、`onUnmounted` 之前 | ✅ 只要有活跃 `scope`（`setup`、`effectScope().run()`、Pinia store 等） | 编写与组件解耦的通用 composable |
+| `effectScope()` | 创建并返回作用域 | 调用 `scope.stop()` 时统一停止内部 `effects` 与清理回调 | ✅ 任意位置 | 手动管理一组 `watch` / `watchEffect` / `computed` 的生命周期 |
+| `getCurrentScope()` | 读取当前活跃 `scope` | 立即返回 | ✅ | 判断当前是否处于作用域内，或编写兼容组件内外的逻辑 |
+
+> 一句话记忆：`effectScope` 是「作用域」，`onScopeDispose` 是「作用域的卸载钩子」，`onUnmounted` 是「组件的卸载钩子」。组件内两者都能用，组件外只能用与 `scope` 相关的 API。
+
+### 组件卸载时的真实执行顺序
+
+每个组件实例在创建时都会建立一个独立的 `EffectScope`（`detached`），`setup()` 执行期间它就是当前活跃作用域，因此在 `setup()` 中同步创建的 `computed`、`watch`、`watchEffect` 都会被它自动收集，并在组件卸载时统一停止。
+
+组件卸载时的实际顺序（Vue 3.5 源码 `unmountComponent`）：
+
+1. 执行 `onBeforeUnmount` 钩子
+2. 调用 `instance.scope.stop()`
+   - 停止 `scope` 内注册的响应式副作用（`watch` / `watchEffect` 等）
+   - 执行 `onScopeDispose` 注册的回调
+   - 停止挂载在该 `scope` 下的子 `scope`（非 `detached` 的嵌套 `effectScope()`）
+3. 卸载子组件、移除 `DOM` 节点
+4. 执行 `onUnmounted` 钩子（通过 `post` 渲染队列执行，因此晚于 `DOM` 更新）
+
+```text
+onBeforeUnmount → scope.stop()（停止 effects → onScopeDispose）→ 卸载 DOM / 子组件 → onUnmounted
+```
+
+由此可以推出两点：
+
+- 在组件内使用 `onScopeDispose`，清理回调会比 `onUnmounted` 更早执行，且此时组件相关的 `watcher` 已经停止；
+- `onUnmounted` 执行时，组件及其子组件都已完成卸载，所有响应式副作用也已停止。
+
+### `effectScope()` 基本用法
+
+```js
+import { effectScope, onScopeDispose, ref, watch } from 'vue'
+
+const count = ref(0)
+const scope = effectScope()
+
+scope.run(() => {
+  watch(count, (value) => console.log('count:', value), { flush: 'sync' })
+  onScopeDispose(() => console.log('scope disposed'))
+})
+
+count.value++ // count: 1
+scope.stop()  // scope disposed
+count.value++ // 不再触发 watch
+```
+
+需要注意的语义：
+
+- **同步捕获**：只有 `scope.run()` 回调**同步执行期间**创建的副作用会被收集。在回调里 `await` 之后或 `setTimeout` / 事件回调中再创建的 `watch`，不属于这个 `scope`，需手动停止或重新放进 `run()`。
+- **嵌套与级联**：在当前 `scope` 内调用 `effectScope()`（不传 `detached`）会挂到父 `scope` 下，父级 `stop()` 时级联停止；传 `true` 创建 `detached` `scope`，不随父级停止，必须手动 `stop()`。
+- **组件内的 scope**：在 `setup()` 内调用 `effectScope()` 会挂到组件实例的 `scope` 下，组件卸载时自动停止；若传 `true`，组件卸载不会自动清理，容易泄漏。
+- **`onScopeDispose` 注册约束**：必须在活跃 `scope` 内**同步**调用。找不到活跃 `scope` 时，开发环境会输出警告「`onScopeDispose() is called when there is no active effect scope to be associated with.`」，且回调不会被注册；Vue 3.5+ 可通过第二个参数 `failSilently: true` 关闭该警告。
+- **回调执行上下文**：组件卸载触发 `onScopeDispose` 时，`getCurrentInstance()` 为 `null`，不要依赖组件实例或 `this`；需要组件实例 / `DOM` 的收尾请用 `onBeforeUnmount`。
+
+### 组件外也能工作的 Composable
+
+`onScopeDispose` 相对 `onUnmounted` 的独有价值，是让 composable 不绑定组件实例：
+
+```js
+// useEventListener.js
+import { onScopeDispose } from 'vue'
+
+export function useEventListener(target, type, handler, options) {
+  target.addEventListener(type, handler, options)
+
+  onScopeDispose(() => {
+    target.removeEventListener(type, handler, options)
+  })
+}
+```
+
+- 在 `<script setup>` 中调用：注册到组件实例的 `scope`，组件卸载时自动清理；
+- 在 `effectScope().run()` 或 `Pinia store` 等独立 `scope` 中调用：随 `scope.stop()` 清理，不需要组件存在；
+- 如果直接用 `onUnmounted` 实现，在组件外调用会警告，且清理永远不会注册。
+
+如果一个 `composable` 既想在组件内工作、又想在组件外使用，其注册逻辑也不能依赖 `onMounted` / `onBeforeUnmount` 这类生命周期钩子；只在组件内使用的 `composable`，直接用 `onUnmounted` 语义更清晰。
+
+```js
+import { effectScope } from 'vue'
+
+const scope = effectScope()
+scope.run(() => {
+  useEventListener(window, 'resize', onResize)
+})
+
+// 不再需要时一次性清理监听与 scope 内所有副作用
+scope.stop()
+```
+
+> Pinia 的 store 同样把订阅和副作用放在自己的 `effectScope` 里，`store.$dispose()` 会调用 `scope.stop()`，详见 [No.5 的 Pinia 原理部分](/vue3/notes/No.5#实现原理-状态是怎么被追踪的)。
+
+### 容易混淆的相关清理 API
+
+在「清理」这个主题下，还有几个经常一起出现的 API：
+
+| API | 清理对象 | 触发时机 | 使用建议 |
+| --- | --- | --- | --- |
+| `onScopeDispose` | 整个 `effect` `scope` | `scope` 停止时 | 通用 `composable` / 手动 `scope` 的收尾 |
+| `onBeforeUnmount` / `onUnmounted` | 组件实例 | 组件卸载前后 | 组件自身的定时器、事件监听、连接等 |
+| `watch` 回调的第三个参数 `onCleanup`（`watchEffect` 为回调第一个参数） | 当前 `watcher` 回调内的副作用 | 下一次回调执行前 / `watcher` 停止时 | 取消过期请求、撤销上一次临时副作用 |
+| `onWatcherCleanup()`（3.5+） | 当前 `watcher` 回调内的副作用 | 同上 | 只能写在 `watcher` 回调同步阶段（`watch` 回调 / `watchEffect` 函数体内），不能放在 `await` 之后 |
+| `watch` / `watchEffect` 返回的停止函数 | 单个 `watcher` | 手动调用 | 异步创建的 `watcher` 或提前停止时使用 |
+| `onActivated` / `onDeactivated` | `<KeepAlive>` 缓存组件 | 组件被插入 / 移出 `DOM`（失活 ≠ 卸载） | 失活时暂停计时器、轮询等，激活时恢复 |
+
+区分要点：
+
+- **scope 级清理**（`onScopeDispose` / `onUnmounted`）处理的是「这个作用域 / 组件生命周期结束时一次性清理外部资源」；
+- **watcher 级清理**（`onCleanup` / `onWatcherCleanup`）处理的是「每次重新执行前清理上一次的副作用」，同一个 `watcher` 会触发多次；
+- 在 `setup()` 中**同步**创建的 `watch` / `watchEffect` / `computed` 会自动绑定组件 `scope` 并在卸载时停止，不需要再手写 `onScopeDispose`；异步（`setTimeout`、`await` 之后）创建的 `watcher` 不会被自动收集，需要手动 `stop()`；
+- `<KeepAlive>` 下组件失活时不会触发 `onUnmounted`、`onScopeDispose`，缓存被真正卸载时才触发。
+
+### 选型建议与常见坑
+
+**选型建议**
+
+1. 清理组件自身与 `DOM`、定时器、订阅相关的东西 → `onUnmounted`；
+2. 必须保证执行时组件实例和 `watcher` 还活着（释放层级、事件解绑依赖 `ref` 等）→ `onBeforeUnmount`；
+3. 编写通用 `composable`、或逻辑运行在 `effectScope` / `Pinia store` 等非组件环境 → `onScopeDispose`，必要时用 `getCurrentScope()` 判断；
+4. 手动管理一组响应式副作用 → `effectScope().run()` + `scope.stop()`，或直接保存 `watch` 返回的停止函数；
+5. 只是取消上一次请求 / 清理上一次回调产生的副作用 → `onCleanup` / `onWatcherCleanup`，不要用 `onUnmounted` 代替。
+
+**常见坑**
+
+- **生命周期钩子与 `onScopeDispose` 都必须同步注册**：写在 `await` 之后或异步回调里，会拿不到当前实例 / `scope`。官方对生命周期钩子的要求是「在 `setup()` 阶段同步调用」。
+- **`onScopeDispose` 的回调里没有组件实例**：`getCurrentInstance()` 返回 `null`，依赖实例的清理逻辑会静默失效。
+- **`failSilently` 不是修复手段**：`onScopeDispose(fn, true)`（3.5+）只是去掉无 `scope` 时的警告，回调仍然不会被注册；若需兼容 3.4 及以下，不要传第二个参数。
+- **`detached` scope 不会自动停止**：在组件内用 `effectScope(true)` 创建的 `scope` 需自己 `stop()`，否则组件卸载后副作用仍在运行。
+- **`onUnmounted` 在 SSR 中不会调用**：它只发生在客户端卸载阶段。
+
+### 小结
+
+`onUnmounted` 绑定组件实例，只在组件卸载后触发；`onScopeDispose` 绑定 `effect scope`，只要 `scope` 停止就触发，因此能脱离组件复用。两者在组件内的执行顺序是 `onBeforeUnmount` → `onScopeDispose` → `onUnmounted`；通用 `composable` 用 `onScopeDispose`，组件自身清理用 `onUnmounted` / `onBeforeUnmount`，只为「用个更新的 API」而替换属于纯改名。
+
+### 参考
+
+- [`effectScope()`](https://cn.vuejs.org/api/reactivity-advanced.html#effectscope)
+- [`getCurrentScope()`](https://cn.vuejs.org/api/reactivity-advanced.html#getcurrentscope)
+- [`onScopeDispose()`](https://cn.vuejs.org/api/reactivity-advanced.html#onscopedispose)
+- [组合式 API：生命周期钩子](https://cn.vuejs.org/api/composition-api-lifecycle.html)
+- [侦听器 · 副作用清理](https://cn.vuejs.org/guide/essentials/watchers.html#side-effect-cleanup)
+- [RFC：Reactivity Effect Scope](https://github.com/vuejs/rfcs/blob/master/active-rfcs/0041-reactivity-effect-scope.md)

@@ -121,6 +121,10 @@ export default defineConfig({
                 link: 'https://www.pnpm.cn/'
               }
             ]
+          },
+          {
+            text: '复习资料',
+            link: '/review/started'
           }
         ]
       },
@@ -618,6 +622,10 @@ export default defineConfig({
             {
               text: 'No.9',
               link: '/http/notes/No.9'
+            },
+            {
+              text: 'No.10',
+              link: '/http/notes/No.10'
             }
           ]
         }
@@ -654,6 +662,30 @@ export default defineConfig({
             {
               text: '甘特图 GanttChart',
               link: '/plugins/plugin/ganttchart'
+            }
+          ]
+        }
+      ],
+      '/review/': [
+        {
+          text: '指引',
+          items: [
+            {
+              text: '开始',
+              link: '/review/started'
+            }
+          ]
+        },
+        {
+          text: '面试复习',
+          items: [
+            {
+              text: '复习计划',
+              link: '/review/review-plan'
+            },
+            {
+              text: '面试题库',
+              link: '/review/question-bank'
             }
           ]
         }

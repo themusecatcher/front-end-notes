@@ -1,6 +1,6 @@
 # Note 1
 
-<BackTop />
+<va-back-top />
 
 ## `JS` 代码编译和解析过程
 

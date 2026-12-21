@@ -1,6 +1,6 @@
 # Note 4
 
-<BackTop />
+<va-back-top />
 
 ## `Vue`登录后，无操作半小时后自动清除登录状态
 

@@ -1,6 +1,6 @@
 # Note 8
 
-<BackTop />
+<va-back-top />
 
 ## [scrollHeight详情](/javascript/notes/No.4#浏览器窗口宽高和元素坐标尺寸)
 
@@ -447,9 +447,9 @@ style.setProperty(propertyName, value, priority)
 ### 参数
 
 - `propertyName` 是一个 `DOMString` ，代表被更改的 `CSS` 属性。
-- `value` <Tag :bordered="false" color="cyan">可选</Tag> 是一个 `DOMString` ，含有新的属性值。如果没有指定，则当作空字符串。
+- `value` <va-tag :bordered="false" color="cyan">可选</va-tag> 是一个 `DOMString` ，含有新的属性值。如果没有指定，则当作空字符串。
   - 注意：`value` 不能包含 "**!important**" --那个应该使用 `priority` 参数。
-- `priority` <Tag :bordered="false" color="cyan">可选</Tag> 是一个 `DOMString` 允许设置 "`important`" `CSS` 优先级。如果没有指定，则当作空字符串。
+- `priority` <va-tag :bordered="false" color="cyan">可选</va-tag> 是一个 `DOMString` 允许设置 "`important`" `CSS` 优先级。如果没有指定，则当作空字符串。
 
 ### 返回值 
 

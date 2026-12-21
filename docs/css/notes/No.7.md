@@ -1,6 +1,6 @@
 # Note 7
 
-<BackTop />
+<va-back-top />
 
 ## `scoped` & `:deep()` & `:slotted` & `:global()` & 动态 `CSS（v-bind）` & `CSS module`
 

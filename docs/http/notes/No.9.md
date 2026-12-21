@@ -1,6 +1,6 @@
 # Note 9
 
-<BackTop />
+<va-back-top />
 
 ## 重定向状态码与协商缓存
 

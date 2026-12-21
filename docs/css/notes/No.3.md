@@ -1,6 +1,6 @@
 # Note 3
 
-<BackTop />
+<va-back-top />
 
 ## 块级元素 `block` & 内联元素 `inline` & 行内块元素 `inline-block` & 浮动元素 `float`
 

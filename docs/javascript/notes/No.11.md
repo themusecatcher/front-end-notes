@@ -1,6 +1,6 @@
 # Note 11
 
-<BackTop />
+<va-back-top />
 
 ## [WeakSet()](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/WeakSet) & [WeakMap()](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/WeakMap)
 
@@ -120,20 +120,20 @@ wm.get(el) // 'foo元素'
 - 参数：
   - `url`
     要连接的 `URL`；这应该是 `WebSocket` 服务器将响应的 `URL`。
-  - `protocols` <Tag :bordered="false" color="cyan">可选</Tag>
+  - `protocols` <va-tag :bordered="false" color="cyan">可选</va-tag>
     一个`协议字符串`或者一个`包含协议字符串的数组`。这些字符串用于指定子协议，这样单个服务器可以实现多个 WebSocket 子协议（例如，你可能希望一台服务器能够根据指定的协议（protocol）处理不同类型的交互）。如果不指定协议字符串，则假定为空字符串。
 
 ### 属性
 
 - `WebSocket.binaryType`: 使用二进制的数据类型连接。
-- `WebSocket.bufferedAmount` <Tag :bordered="false" color="cyan">只读</Tag>: 未发送至服务器的字节数。
-- `WebSocket.extensions` <Tag :bordered="false" color="cyan">只读</Tag>: 服务器选择的扩展。
+- `WebSocket.bufferedAmount` <va-tag :bordered="false" color="cyan">只读</va-tag>: 未发送至服务器的字节数。
+- `WebSocket.extensions` <va-tag :bordered="false" color="cyan">只读</va-tag>: 服务器选择的扩展。
 - `WebSocket.onclose`: 用于指定连接关闭后的回调函数。
 - `WebSocket.onerror`: 用于指定连接失败后的回调函数。
 - `WebSocket.onmessage`: 用于指定当从服务器接受到信息时的回调函数。
 - `WebSocket.onopen`: 用于指定连接成功后的回调函数。
-- `WebSocket.protocol` <Tag :bordered="false" color="cyan">只读</Tag>: 服务器选择的下属协议。
-- `WebSocket.readyState` <Tag :bordered="false" color="cyan">只读</Tag>: 当前的链接状态。
+- `WebSocket.protocol` <va-tag :bordered="false" color="cyan">只读</va-tag>: 服务器选择的下属协议。
+- `WebSocket.readyState` <va-tag :bordered="false" color="cyan">只读</va-tag>: 当前的链接状态。
 - `WebSocket.url` 只读: WebSocket 的绝对路径。
 
 ### 方法
@@ -313,12 +313,12 @@ open(url, target, windowFeatures)
 
 ### 参数
 
-- `url` <Tag :bordered="false" color="cyan">可选</Tag>
+- `url` <va-tag :bordered="false" color="cyan">可选</va-tag>
   - 一个字符串，表示**要加载的资源的 `URL` 或路径**。如果指定**空字符串（""）或省略此参数，则会在目标浏览上下文中打开一个空白页**。
-- `target` <Tag :bordered="false" color="cyan">可选</Tag>
+- `target` <va-tag :bordered="false" color="cyan">可选</va-tag>
   - 一个不含空格的字符串，用于**指定加载资源的浏览上下文的名称**。如果该名称无法识别现有的上下文，则会创建一个新的上下文，并赋予指定的名称。还可以使用特殊的 `target` 关键字：`_self`、`_blank`、`_parent` 和 `_top`。
   该名称可用作 `<a>` 或 `<form>` 元素的 `target` 属性。
-- `windowFeatures` <Tag :bordered="false" color="cyan">可选</Tag>
+- `windowFeatures` <va-tag :bordered="false" color="cyan">可选</va-tag>
   - 一个字符串，包含以逗号分隔的窗口特性列表，形式为 `name=value`，布尔特性则仅为 `name`。这些特性包括窗口的默认大小和位置、是否打开最小弹出窗口等选项。
   <br/>支持以下选项：
     - `popup`: 如果启用此特性，则要求使用最小弹出窗口。弹出窗口中包含的用户界面功能将由浏览器自动决定，**一般只包括地址栏**。

@@ -1,6 +1,6 @@
 # Note 3
 
-<BackTop />
+<va-back-top />
 
 ## 父组件监听子组件生命周期
 

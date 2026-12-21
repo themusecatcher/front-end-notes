@@ -1,6 +1,6 @@
 # Note 4
 
-<BackTop />
+<va-back-top />
 
 ## 背景图等比放大或缩小
 

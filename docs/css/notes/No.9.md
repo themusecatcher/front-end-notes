@@ -1,6 +1,6 @@
 # Note 9
 
-<BackTop />
+<va-back-top />
 
 ## `BEM` 命名规范
 

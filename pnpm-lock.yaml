@@ -15,8 +15,8 @@ importers:
         specifier: ^3.5.47
         version: 3.5.47
       vue-amazing-ui:
-        specifier: ^3.9.8
-        version: 3.9.8(vue@3.5.47)
+        specifier: ^4.2.0
+        version: 4.2.0(vue@3.5.47)
       vue3-lazyload:
         specifier: ^0.3.8
         version: 0.3.8(vue@3.5.47)
@@ -133,8 +133,8 @@ packages:
     resolution: {integrity: sha512-UjI/dKmwJwT9pOszJitq2G6EObZPnsZUfdCr92z2TlF3EZK9J3EdfOKUrCzHl6wFthbzwhzl1Soc/UIwxRiq6w==}
     engines: {node: '>=6.9.0'}
 
-  '@ctrl/tinycolor@4.3.1':
-    resolution: {integrity: sha512-miLzcPaPApfChfqxxDw7nsTA8hlU4M9GZnL3UVdaxgyRzewiYaI0lsmn72SOARHgVDlVSagTTh2zWt4OcxYmmg==}
+  '@ctrl/tinycolor@4.3.2':
+    resolution: {integrity: sha512-2UDbkHfMvSXVPLkj7VEwS9NMtu/miOOwkHGn7loA8zxUROlwpJF1UYqXfaIHIaHD4o5a80ouir6QyXbimLk9fg==}
     engines: {node: '>=14'}
 
   '@docsearch/css@3.8.2':
@@ -532,11 +532,6 @@ packages:
   '@vueuse/core@12.8.2':
     resolution: {integrity: sha512-HbvCmZdzAu3VGi/pWYm5Ut+Kd9mn1ZHnn4L5G8kOQTPs/IwIAmJoBrmYk2ckLArgMXZj0AW3n5CAejLUO+PhdQ==}
 
-  '@vueuse/core@14.4.0':
-    resolution: {integrity: sha512-X4WHz1HlCzCBoYXesUkifzzWBAcZgXG8Fi5iNPQg/epdzOB3gu8Fawj3hvuwYR1nGcXGnvxwYYcUC/71++svtQ==}
-    peerDependencies:
-      vue: ^3.5.0
-
   '@vueuse/integrations@12.8.2':
     resolution: {integrity: sha512-fbGYivgK5uBTRt7p5F3zy6VrETlV9RtZjBqd1/HxGdjdckBgBM4ugP8LHpjolqTj14TXTxSK1ZfgPbHYyGuH7g==}
     peerDependencies:
@@ -581,16 +576,8 @@ packages:
   '@vueuse/metadata@12.8.2':
     resolution: {integrity: sha512-rAyLGEuoBJ/Il5AmFHiziCPdQzRt88VxR+Y/A/QhJ1EWtWqPBBAxTAFaSkviwEuOEZNtW8pvkPgoCZQ+HxqW1A==}
 
-  '@vueuse/metadata@14.4.0':
-    resolution: {integrity: sha512-swx/255R6JyHZFJhx845iz5CRWDZdCfvkZOpACWc5+c5WHcG24mv8gUT1WIdFQaHt6dq79rvILd9QnCWiyVm9g==}
-
   '@vueuse/shared@12.8.2':
     resolution: {integrity: sha512-dznP38YzxZoNloI0qpEfpkms8knDtaoQ6Y/sfS0L7Yki4zh40LFHEhur0odJC6xTHG5dxWVPiUWBXn+wCG2s5w==}
-
-  '@vueuse/shared@14.4.0':
-    resolution: {integrity: sha512-JRgY90Sz8DDtPMsaDflvPMp9xYk69JZAmbuDvAquUVXKr2gEjqtzGNTTthLfckH0BzBqvnu31gb4a8TGLRe79g==}
-    peerDependencies:
-      vue: ^3.5.0
 
   algoliasearch@5.44.0:
     resolution: {integrity: sha512-f8IpsbdQjzTjr/4mJ/jv5UplrtyMnnciGax6/B0OnLCs2/GJTK13O4Y7Ff1AvJVAaztanH+m5nzPoUq6EAy+aA==}
@@ -1030,8 +1017,8 @@ packages:
       postcss:
         optional: true
 
-  vue-amazing-ui@3.9.8:
-    resolution: {integrity: sha512-yN5P/khT5195D/p9AYr9CIVAmrVrx6fZGk5nyvnGWjdJ1Vk4bCZ7KywqwzFiiPCgYfv75FG7GyXYSkI+QJ8tyw==}
+  vue-amazing-ui@4.2.0:
+    resolution: {integrity: sha512-Swk+q6I8bx9/4Ass6VP3pCBxf8lqaz1/LOsAcM0Clk5cDfBZzintR0C9fEtjfTPBDTKem6stUDNl2VVuw62TeQ==}
     engines: {node: ^22.12.0 || >=24.0.0, pnpm: '>=11'}
     peerDependencies:
       vue: ^3.4.0
@@ -1226,7 +1213,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.14
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@ctrl/tinycolor@4.3.1': {}
+  '@ctrl/tinycolor@4.3.2': {}
 
   '@docsearch/css@3.8.2': {}
 
@@ -1553,13 +1540,6 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@vueuse/core@14.4.0(vue@3.5.47)':
-    dependencies:
-      '@types/web-bluetooth': 0.0.21
-      '@vueuse/metadata': 14.4.0
-      '@vueuse/shared': 14.4.0(vue@3.5.47)
-      vue: 3.5.47
-
   '@vueuse/integrations@12.8.2(async-validator@4.2.5)(focus-trap@7.6.6)(qrcode@1.5.4)(sortablejs@1.15.3)':
     dependencies:
       '@vueuse/core': 12.8.2
@@ -1575,17 +1555,11 @@ snapshots:
 
   '@vueuse/metadata@12.8.2': {}
 
-  '@vueuse/metadata@14.4.0': {}
-
   '@vueuse/shared@12.8.2':
     dependencies:
       vue: 3.5.47
     transitivePeerDependencies:
       - typescript
-
-  '@vueuse/shared@14.4.0(vue@3.5.47)':
-    dependencies:
-      vue: 3.5.47
 
   algoliasearch@5.44.0:
     dependencies:
@@ -2120,11 +2094,10 @@ snapshots:
       - typescript
       - universal-cookie
 
-  vue-amazing-ui@3.9.8(vue@3.5.47):
+  vue-amazing-ui@4.2.0(vue@3.5.47):
     dependencies:
       '@ant-design/colors': 8.0.1
-      '@ctrl/tinycolor': 4.3.1
-      '@vueuse/core': 14.4.0(vue@3.5.47)
+      '@ctrl/tinycolor': 4.3.2
       csstype: 3.2.4
       date-fns: 4.4.0
       seemly: 0.3.10

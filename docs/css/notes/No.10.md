@@ -1,3 +1,3 @@
 # Note 10
 
-<BackTop />
+<va-back-top />

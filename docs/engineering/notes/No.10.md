@@ -300,7 +300,7 @@ customElements.define('my-component', MyComponent)
 | `element-plus` 2.x | 全局命名空间 | `theme-chalk` 用 `SCSS` 的 `b()/e()/m()` 生成 `BEM`，`$namespace: 'el'`，颜色统一走 `--el-*` |
 | `arco-design` 2.x | 全局命名空间 | `Less` + `@prefix`（`arco-`），用扁平后缀（`.arco-btn-primary`）而非 `__`，变量为 `--color-*` / `--arcoblue-*` |
 | `TDesign` 1.x | 全局命名空间 | 样式在 `tdesign-common`，`Less` 变量直接别名到 `CSS` 变量（`@brand-color-6: var(--td-brand-color-6)`），`[theme-mode="dark"]` 换肤 |
-| `vue-amazing-ui` 3.x | `Scoped CSS` | 组件主体统一 `<style lang="less" scoped>`；另有 `12` 个浮层组件保留全局 `<style lang="less">`，因为面板由 `Popup` 渲染后 `Teleport` 到 `body`；主题走 `--va-*` 变量 |
+| `vue-amazing-ui` 4.x | 全局命名空间 | 组件样式统一使用全局 `<style lang="less">` 并移除 `scoped`，类名统一 `va-` 前缀（`.va-button` 等），动画与过渡名也带 `va-<组件短名>-*` 前缀；样式仅作用于库元素，主题走 `--va-*` 变量；浮层面板由 `Popup` 渲染后 `Teleport` 到 `body` |
 
 有两点容易误判：
 
@@ -444,7 +444,7 @@ attachShadow(options)
     element.shadowRoot // 返回 null
     ```
 
-  - `delegatesFocus` <Tag :bordered="false" color="cyan">可选</Tag><br/>
+  - `delegatesFocus` <va-tag :bordered="false" color="cyan">可选</va-tag><br/>
     一个布尔值，当设置为 `true` 时，指定减轻自定义元素的聚焦性能问题行为。当 `shadow DOM` 中不可聚焦的部分被点击时，让第一个可聚焦的部分成为焦点，并且 `shadow host`（影子主机）将提供所有可用的 `:focus` 样式。
 
 ### 返回值

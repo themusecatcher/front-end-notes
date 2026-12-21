@@ -1,6 +1,6 @@
 # Note 6
 
-<BackTop />
+<va-back-top />
 
 ## 登录之后 5 分钟内无操作自动退出登录
 

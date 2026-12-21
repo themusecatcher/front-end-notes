@@ -1,6 +1,6 @@
 # Note 6
 
-<BackTop />
+<va-back-top />
 
 ## 上传文件
 
@@ -26,11 +26,11 @@
   语法：`const blob = instanceOfBlob.slice([start [, end [, contentType]]])`
   
   参数：
-  - `start` <Tag :bordered="false" color="cyan">可选</Tag>
+  - `start` <va-tag :bordered="false" color="cyan">可选</va-tag>
     代表 `Blob` 里的下标，表示第一个会被拷贝进新的 `Blob` 的字节的起始位置。如果你传入的是一个负数，那么这个偏移量将会从数据的末尾从后到前开始计算。举例来说，`-10` 将会是 `Blob` 的倒数第十个字节。它的默认值是 `0`，如果你传入的 `start` 的长度大于源 `Blob` 的长度，那么返回的将会是一个长度为 `0` 并且不包含任何数据的一个 `Blob` 对象。
-  - `end` <Tag :bordered="false" color="cyan">可选</Tag>
+  - `end` <va-tag :bordered="false" color="cyan">可选</va-tag>
     代表的是 `Blob` 的一个下标，这个下标 `-1` 的对应的字节将会是被拷贝进新的 `Blob` 的最后一个字节。如果你传入了一个负数，那么这个偏移量将会从数据的末尾从后到前开始计算。举例来说，`-10` 将会是 `Blob` 的倒数第十个字节。它的默认值就是它的原始长度 (size).
-  - `contentType` <Tag :bordered="false" color="cyan">可选</Tag>
+  - `contentType` <va-tag :bordered="false" color="cyan">可选</va-tag>
     给新的 `Blob` 赋予一个新的文档类型。这将会把它的 `type` 属性设为被传入的值。它的默认值是一个空的字符串。
   返回值：一个新的 `Blob` 对象，它包含了原始 `Blob` 对象的某一个段的数据。
 
@@ -288,31 +288,31 @@ uploadFile (files) {
     - `target`: `DOM` 树中的一个要观察变化的 `DOM Node` (可能是一个 `Element`)，或者是被观察的子节点树的根节点。
     - `options`: 此对象的配置项描述了 `DOM` 的哪些变化应该报告给 `MutationObserver` 的 `callback`。当调用 `observe()` 时，`childList`、`attributes` 和 `characterData` 中，**必须有一个参数为 true**。否则会抛出 `TypeError` 异常。
     `options` 的属性如下：
-      - `subtree` <Tag :bordered="false" color="cyan">可选</Tag>
+      - `subtree` <va-tag :bordered="false" color="cyan">可选</va-tag>
 
         当为 `true` 时，将会监听以 `target` 为根节点的整个子树。包括子树中所有节点的属性，而不仅仅是针对 `target`。默认值为 `false`。
 
-      - `childList` <Tag :bordered="false" color="cyan">可选</Tag>
+      - `childList` <va-tag :bordered="false" color="cyan">可选</va-tag>
 
         当为 `true` 时，监听 `target` 节点中发生的节点的新增与删除（同时，如果 `subtree` 为 `true`，会针对整个子树生效）。默认值为 `false`。
 
-      - `attributes` <Tag :bordered="false" color="cyan">可选</Tag>
+      - `attributes` <va-tag :bordered="false" color="cyan">可选</va-tag>
 
         当为 `true` 时观察所有监听的节点属性值的变化。默认值为 `false`；若只传入了 `attributeOldValue: true` 而没有显式指定 `attributes`，则 `attributes` 会被视为 `true`。
 
-      - `attributeFilter` <Tag :bordered="false" color="cyan">可选</Tag>
+      - `attributeFilter` <va-tag :bordered="false" color="cyan">可选</va-tag>
 
         一个用于声明哪些属性名会被监听的数组。如果不声明该属性，所有属性的变化都将触发通知。
 
-      - `attributeOldValue` <Tag :bordered="false" color="cyan">可选</Tag>
+      - `attributeOldValue` <va-tag :bordered="false" color="cyan">可选</va-tag>
 
         当为 `true` 时，记录上一次被监听的节点的属性变化；可查阅监听属性值了解关于观察属性变化和属性值记录的详情。默认值为 `false`。
 
-      - `characterData` <Tag :bordered="false" color="cyan">可选</Tag>
+      - `characterData` <va-tag :bordered="false" color="cyan">可选</va-tag>
 
         当为 `true` 时，监听声明的 `target` 节点上所有字符的变化。默认值为 `false`；若只传入了 `characterDataOldValue: true` 而没有显式指定 `characterData`，则 `characterData` 会被视为 `true`
 
-      - `characterDataOldValue` <Tag :bordered="false" color="cyan">可选</Tag>
+      - `characterDataOldValue` <va-tag :bordered="false" color="cyan">可选</va-tag>
 
         当为 `true` 时，记录前一个被监听的节点中发生的文本变化。默认值为 `false`
 
@@ -386,7 +386,7 @@ const callback = function (mutationsList: any, observer: any) {
   - `callback`: 当元素可见比例超过指定阈值后，会调用一个回调函数，此回调函数接受两个参数：
     - `entries`: 一个 `IntersectionObserverEntry` 对象的数组，每个被触发的阈值，都或多或少与指定阈值有偏差。
     - `observer`: 被调用的 `IntersectionObserver` 实例。
-  - `options` <Tag :bordered="false" color="cyan">可选</Tag>: 一个可以用来配置 `observer` 实例的对象。如果 `options` 未指定，`observer` 实例默认使用文档视口作为 `root`，并且没有 `margin`，阈值为 `0%`（意味着即使一像素的改变都会触发回调函数）。你可以指定以下配置：
+  - `options` <va-tag :bordered="false" color="cyan">可选</va-tag>: 一个可以用来配置 `observer` 实例的对象。如果 `options` 未指定，`observer` 实例默认使用文档视口作为 `root`，并且没有 `margin`，阈值为 `0%`（意味着即使一像素的改变都会触发回调函数）。你可以指定以下配置：
     - `root`: 监听元素的祖先元素 `Element` 对象，其边界盒将被视作视口。目标在根的可见区域的任何不可见部分都会被视为不可见。
     - `rootMargin`: 一个在计算交叉值时添加至根的边界盒 (bounding_box) 中的一组偏移量，类型为字符串 (string) ，可以有效的缩小或扩大根的判定范围从而满足计算需要。语法大致和 `CSS` 中的 `margin` 属性等同; 可以参考 `intersection root` 和 `root margin` 来深入了解 `margin` 的工作原理及其语法。默认值是"`0px 0px 0px 0px`"。
     - `threshold`: 规定了一个监听目标与边界盒交叉区域的比例值，可以是一个具体的数值或是一组 `0.0` 到 `1.0` 之间的数组。若指定值为 `0.0`，则意味着监听元素即使与根有 `1` 像素交叉，此元素也会被视为可见。若指定值为 `1.0`，则意味着整个元素都在可见范围内时才算可见。可以参考阈值来深入了解阈值是如何使用的。阈值的默认值为 `0.0`。
@@ -395,13 +395,13 @@ const callback = function (mutationsList: any, observer: any) {
 
 ### 实例属性
 
-- `IntersectionObserver.root` <Tag :bordered="false" color="cyan">只读</Tag>
+- `IntersectionObserver.root` <va-tag :bordered="false" color="cyan">只读</va-tag>
   测试交叉时，用作边界盒的元素或文档。如果构造函数未传入 `root` 或其值为 `null`，则**默认使用顶级文档的视口**。
 
-- `IntersectionObserver.rootMargin` <Tag :bordered="false" color="cyan">只读</Tag>
+- `IntersectionObserver.rootMargin` <va-tag :bordered="false" color="cyan">只读</va-tag>
   计算交叉时添加到根边界盒的矩形偏移量，可以有效的缩小或扩大根的判定范围从而满足计算需要。此属性返回的值可能与调用构造函数时指定的值不同，因此可能需要更改该值，以匹配内部要求。所有的偏移量均可用像素（**px**）或百分比（**%**）来表达，默认值为“`0px 0px 0px 0px`”。
 
-- `IntersectionObserver.thresholds` <Tag :bordered="false" color="cyan">只读</Tag>
+- `IntersectionObserver.thresholds` <va-tag :bordered="false" color="cyan">只读</va-tag>
   一个包含阈值的列表，按升序排列，列表中的每个阈值都是监听对象的交叉区域与边界区域的比率。**当监听对象的任何阈值被越过时，都会生成一个通知**（`Notification`）。如果构造器未传入值，则默认值为 `0`。
 
 ### 实例方法

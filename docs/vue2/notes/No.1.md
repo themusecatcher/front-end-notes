@@ -1,6 +1,6 @@
 # Note 1
 
-<BackTop />
+<va-back-top />
 
 ## `$nextTick()`
 
@@ -86,7 +86,7 @@ updateMessage: async function () {
 </style>
 ```
 
-3. 字符串全局替换 `replace` <Tag :bordered="false" color="cyan">推荐</Tag>
+3. 字符串全局替换 `replace` <va-tag :bordered="false" color="cyan">推荐</va-tag>
 
 ```js
 // 全局替换 <img 为 <img class="u-img"
@@ -101,7 +101,7 @@ this.content = this.content.replace(/<img/gi, '<img style="max-width:100%;"')
 }
 ```
 
-4. `deep` 样式穿透 <Tag :bordered="false" color="cyan">较简单</Tag>
+4. `deep` 样式穿透 <va-tag :bordered="false" color="cyan">较简单</va-tag>
 
 ```less
 <style lang="less" scoped>

@@ -1,6 +1,6 @@
 # Note 19
 
-<BackTop />
+<va-back-top />
 
 ## `Promise` & `async/await`
 
@@ -170,7 +170,7 @@ Object.create(proto, propertiesObject)
 | 参数 | 类型 | 说明 |
 |--|--|--|
 | `proto` | `object \| null` | 新对象的原型，**只能**是对象或 `null` |
-| `propertiesObject` <Tag :bordered="false" color="cyan">可选</Tag> | `object` | 属性描述符集合，创建时就给新对象定义好自身属性，等价于 `Object.defineProperties()` 的第二个参数 |
+| `propertiesObject` <va-tag :bordered="false" color="cyan">可选</va-tag> | `object` | 属性描述符集合，创建时就给新对象定义好自身属性，等价于 `Object.defineProperties()` 的第二个参数 |
 
 ### 返回值
 

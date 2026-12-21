@@ -1,6 +1,6 @@
 # Note 2
 
-<BackTop />
+<va-back-top />
 
 ## 水平垂直居中
 

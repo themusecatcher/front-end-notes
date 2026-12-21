@@ -1,6 +1,6 @@
 # Note 2
 
-<BackTop />
+<va-back-top />
 
 ## 使用 `sass` 实现主题切换
 

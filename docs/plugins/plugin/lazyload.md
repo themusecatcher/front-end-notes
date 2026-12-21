@@ -1,6 +1,6 @@
-# 懒加载 vue3-lazyload<Tag color="volcano" style="vertical-align: top; margin-left: 6px;">{{ pkg.dependencies['vue3-lazyload'] }}</Tag>
+# 懒加载 vue3-lazyload<va-tag color="volcano" style="vertical-align: top; margin-left: 6px;">{{ pkg.dependencies['vue3-lazyload'] }}</va-tag>
 
-<BackTop />
+<va-back-top />
 
 <script lang="ts" setup>
 import pkg from '../../../package.json'
@@ -108,19 +108,19 @@ const Image1 = ref('https://cdn.jsdelivr.net/gh/themusecatcher/resources@0.0.5/5
 
 ## 自定义配置
 
-<Space align="center" :size="30">
+<va-space align="center" :gap="30">
   <div class="m-image">
     <img class="u-image" v-lazy="{...lazyOptions}" />
   </div>
-  <Button type="primary" @click="onClick">Change Image</Button>
-</Space>
+  <va-button type="primary" @click="onClick">Change Image</va-button>
+</va-space>
 
 ::: details Show Code
 
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Space, Button } from 'vue-amazing-ui'
+import { Space as VaSpace, Button as VaButton } from 'vue-amazing-ui'
 import 'vue-amazing-ui/css'
 const Image1 = 'https://cdn.jsdelivr.net/gh/themusecatcher/resources@0.0.5/5.jpg'
 const Image2 = 'https://cdn.jsdelivr.net/gh/themusecatcher/resources@0.0.5/8.jpg'
@@ -146,12 +146,12 @@ function onClick () {
 }
 </script>
 <template>
-  <Space align="center" :size="30">
+  <va-space align="center" :gap="30">
     <div class="m-image">
       <img class="u-image" v-lazy="{...lazyOptions}" />
     </div>
-    <Button type="primary" @click="onClick">Change Image</Button>
-  </Space>
+    <va-button type="primary" @click="onClick">Change Image</va-button>
+  </va-space>
 </template>
 <style lang="less" scoped>
 .m-image {
@@ -178,19 +178,19 @@ function onClick () {
 
 ## 延迟加载
 
-<Space align="center" :size="30">
+<va-space align="center" :gap="30">
   <div class="m-image">
     <img class="u-image" v-lazy="{...lazyOptions, delay: 1000}" />
   </div>
-  <Button type="primary" @click="onClick">Change Image</Button>
-</Space>
+  <va-button type="primary" @click="onClick">Change Image</va-button>
+</va-space>
 
 ::: details Show Code
 
 ```vue
 <script lang="ts" setup>
 import { ref } from 'vue'
-import { Space, Button } from 'vue-amazing-ui'
+import { Space as VaSpace, Button as VaButton } from 'vue-amazing-ui'
 import 'vue-amazing-ui/css'
 const Image1 = 'https://cdn.jsdelivr.net/gh/themusecatcher/resources@0.0.5/5.jpg'
 const Image2 = 'https://cdn.jsdelivr.net/gh/themusecatcher/resources@0.0.5/8.jpg'
@@ -216,12 +216,12 @@ function onClick () {
 }
 </script>
 <template>
-  <Space align="center" :size="30">
+  <va-space align="center" :gap="30">
     <div class="m-image">
       <img class="u-image" v-lazy="{...lazyOptions, delay: 1000}" />
     </div>
-    <Button type="primary" @click="onClick">Change Image</Button>
-  </Space>
+    <va-button type="primary" @click="onClick">Change Image</va-button>
+  </va-space>
 </template>
 <style lang="less" scoped>
 .m-image {

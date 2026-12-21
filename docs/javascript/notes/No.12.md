@@ -1,6 +1,6 @@
 # Note 12
 
-<BackTop />
+<va-back-top />
 
 ## [String()](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/String) & [toString()](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/Object/toString) 比较
 
@@ -46,7 +46,7 @@
 - 参数
   - `targetLength`:
     当前 `str` 填充后的长度。如果该值小于或等于 `str.length`，则会直接返回当前 `str`。
-  - `padString` <Tag :bordered="false" color="cyan">可选</Tag>
+  - `padString` <va-tag :bordered="false" color="cyan">可选</va-tag>
     用于填充当前 `str` 的字符串。如果 `padString` 太长，无法适应 `targetLength`，则会从末尾被截断。默认值为 `Unicode“空格”`字符（U+0020）。
 
 - 返回值
@@ -77,7 +77,7 @@
 - 参数
   - `targetLength`:
     当前 `str` 填充后的长度。如果该值小于或等于 `str.length`，则会直接返回当前 `str`。
-  - `padString` <Tag :bordered="false" color="cyan">可选</Tag>
+  - `padString` <va-tag :bordered="false" color="cyan">可选</va-tag>
     用于填充当前 `str` 的字符串。如果 `padString` 太长，无法适应 `targetLength`，则会被截断：对于从左到右的语言，左侧的部分将会被保留；对于从右到左的语言，右侧的部分将会被保留。默认值为`“ ”` (U+0020)。
 
 - 返回值
@@ -244,19 +244,19 @@ onresize = (event) => {}
     - `entries`: 一个 [`ResizeObserverEntry`](https://developer.mozilla.org/zh-CN/docs/Web/API/ResizeObserverEntry) 对象数组，可以**用于获取每个元素改变后的新尺寸**。
       > `ResizeObserverEntry`: `ResizeObserverEntry` 接口是传递给 `ResizeObserver()` 构造函数中的回调函数参数的对象，它允许你获取真正在观察的 `Element` 或 `SVGElement` 最新的大小。
       - 属性:
-        - [`ResizeObserverEntry.borderBoxSize`](https://developer.mozilla.org/zh-CN/docs/Web/API/ResizeObserverEntry/borderBoxSize) <Tag :bordered="false" color="cyan">只读</Tag>
+        - [`ResizeObserverEntry.borderBoxSize`](https://developer.mozilla.org/zh-CN/docs/Web/API/ResizeObserverEntry/borderBoxSize) <va-tag :bordered="false" color="cyan">只读</va-tag>
           一个对象，当运行回调时，该对象包含着正在观察元素的新边框盒的大小。
 
-        - [`ResizeObserverEntry.contentBoxSize`](https://developer.mozilla.org/zh-CN/docs/Web/API/ResizeObserverEntry/contentBoxSize) <Tag :bordered="false" color="cyan">只读</Tag>
+        - [`ResizeObserverEntry.contentBoxSize`](https://developer.mozilla.org/zh-CN/docs/Web/API/ResizeObserverEntry/contentBoxSize) <va-tag :bordered="false" color="cyan">只读</va-tag>
           一个对象，当运行回调时，该对象包含着正在观察元素的新内容盒的大小。
 
-        - [`ResizeObserverEntry.devicePixelContentBoxSize`](https://developer.mozilla.org/zh-CN/docs/Web/API/ResizeObserverEntry/devicePixelContentBoxSize) <Tag :bordered="false" color="cyan">只读</Tag>
+        - [`ResizeObserverEntry.devicePixelContentBoxSize`](https://developer.mozilla.org/zh-CN/docs/Web/API/ResizeObserverEntry/devicePixelContentBoxSize) <va-tag :bordered="false" color="cyan">只读</va-tag>
           一个对象，当运行回调时，该对象包含着正在观察元素的新内容盒的大小（以设备像素为单位）。
 
-        - [`ResizeObserverEntry.contentRect`](https://developer.mozilla.org/zh-CN/docs/Web/API/ResizeObserverEntry/contentRect) <Tag :bordered="false" color="cyan">只读</Tag>
+        - [`ResizeObserverEntry.contentRect`](https://developer.mozilla.org/zh-CN/docs/Web/API/ResizeObserverEntry/contentRect) <va-tag :bordered="false" color="cyan">只读</va-tag>
           一个对象，当运行回调时，该对象包含着正在观察元素新大小的 `DOMRectReadOnly` 对象。请注意，这比以上两个属性有着更好的支持，但是它是 `Resize Observer API` 早期实现遗留下来的，出于对浏览器的兼容性原因，仍然被保留在规范中，并且在未来的版本中可能被弃用。
 
-        - [`ResizeObserverEntry.target`](https://developer.mozilla.org/zh-CN/docs/Web/API/ResizeObserverEntry/target) <Tag :bordered="false" color="cyan">只读</Tag>
+        - [`ResizeObserverEntry.target`](https://developer.mozilla.org/zh-CN/docs/Web/API/ResizeObserverEntry/target) <va-tag :bordered="false" color="cyan">只读</va-tag>
           对正在观察 `Element` 或 `SVGElement` 的引用。
 
     - `observer`: 对 `ResizeObserver` 自身的引用，因此**需要它的时候，你要从回调函数的内部访问**。例如，**这可用于在达到特定的情况时，自动取消对观察者的监听**，但如果你不需要它，可以省略它。

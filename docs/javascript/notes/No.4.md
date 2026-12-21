@@ -1,6 +1,6 @@
 # Note 4
 
-<BackTop />
+<va-back-top />
 
 ## 监听当前页面是否处于激活状态 [`visibilitychange`](https://developer.mozilla.org/zh-CN/docs/Web/API/Document/visibilitychange_event)
 
@@ -600,10 +600,10 @@ const { data, error } = useFetch('...')
 
 `WheelEvent` 事件属性：
 
-- `WheelEvent.deltaX` <Tag :bordered="false" color="cyan">只读</Tag>：返回一个浮点数（double），表示**水平方向的滚动量**。
-- `WheelEvent.deltaY` <Tag :bordered="false" color="cyan">只读</Tag>：返回一个浮点数（double），表示**垂直方向的滚动量**。
-- `WheelEvent.deltaZ` <Tag :bordered="false" color="cyan">只读</Tag>：返回一个浮点数（double）表示**z 轴方向的滚动量**。
-- `WheelEvent.deltaMode` <Tag :bordered="false" color="cyan">只读</Tag>：返回一个无符号长整型数（unsigned long），表示 **delta\* 值滚动量的单位**。
+- `WheelEvent.deltaX` <va-tag :bordered="false" color="cyan">只读</va-tag>：返回一个浮点数（double），表示**水平方向的滚动量**。
+- `WheelEvent.deltaY` <va-tag :bordered="false" color="cyan">只读</va-tag>：返回一个浮点数（double），表示**垂直方向的滚动量**。
+- `WheelEvent.deltaZ` <va-tag :bordered="false" color="cyan">只读</va-tag>：返回一个浮点数（double）表示**z 轴方向的滚动量**。
+- `WheelEvent.deltaMode` <va-tag :bordered="false" color="cyan">只读</va-tag>：返回一个无符号长整型数（unsigned long），表示 **delta\* 值滚动量的单位**。
 
 ```html
 <!-- 仅在 showWheel 为 true 时处理滚轮事件 -->

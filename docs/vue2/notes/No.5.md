@@ -1,6 +1,6 @@
 # Note 5
 
-<BackTop />
+<va-back-top />
 
 ## 数据和生命周期初始化顺序
 

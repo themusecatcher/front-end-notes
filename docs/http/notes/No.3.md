@@ -1,6 +1,6 @@
 # Note 3
 
-<BackTop />
+<va-back-top />
 
 ## [Keep-Alive](https://developer.mozilla.org/zh-CN/docs/Web/HTTP/Reference/Headers/Keep-Alive)
 
@@ -62,7 +62,7 @@
 - **脚本 API**：拿到跨源窗口引用（`iframe.contentWindow`、`window.parent`、`window.opener`）后，只能调用 `window.postMessage`、`window.close` 等少数方法、读取 `window.length` 等少数属性，读不到对方 `DOM` 与地址（导航只能用 `location.replace` 或写 `location.href`）；跨源通信只能靠 `window.postMessage`。
 - **数据存储**：`LocalStorage`、`SessionStorage`、`IndexedDB` 按源隔离，不能跨源读写；`Cookie` 规则不同，可以为当前域及其父域设置（父域不能是公共后缀）。
 
-> **常见误解**：同源策略并不防 `XSS` 和 `CSRF`。`XSS` 是脚本在当前源内执行，同源策略对它没有约束力；跨源**写操作**默认被允许，`CSRF` 恰恰是它管不到的地方，需要靠不可推测的 `CSRF Token` 防御。
+> **常见误解**：同源策略并不防 `XSS` 和 `CSRF`。`XSS` 是脚本在当前源内执行，同源策略对它没有约束力；跨源**写操作**默认被允许，`CSRF` 恰恰是它管不到的地方，需要靠不可推测的 `CSRF Token` 防御。`XSS` 与 `CSRF` 的注入方式、原理与防御见 [Note 10](/http/notes/No.10)。
 
 ### 二、绕过跨域限制的方法
 
@@ -189,6 +189,8 @@
 <br/>
 
 使用 `nginx` 反向代理实现跨域，是最简单的跨域方式。只需要修改 `nginx` 的配置即可解决跨域问题，支持所有浏览器，支持 `session`，不需要修改任何代码，并且不会影响服务器性能。
+
+> 正向代理与反向代理的区别、`Nginx` 反向代理与负载均衡配置见 [Note 1 · 正向代理与反向代理](/http/notes/No.1)。
 
 <br/>
 

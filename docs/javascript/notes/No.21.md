@@ -1,6 +1,6 @@
 # Note 21
 
-<BackTop />
+<va-back-top />
 
 ## 回流（重排）与重绘
 

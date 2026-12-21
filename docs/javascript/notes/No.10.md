@@ -1,6 +1,6 @@
 # Note 10
 
-<BackTop />
+<va-back-top />
 
 ## [innerText](https://developer.mozilla.org/zh-CN/docs/Web/API/HTMLElement/innerText)
 
@@ -204,7 +204,7 @@ if (typeof curry === 'undefined') {
 如果 `aURL` 无法解析，则引发 `SyntaxError`。
 
 - `aURL`: 是一个 `DOMString` 表示 **worker 将执行的脚本的 URL**。它**必须遵守同源策略**。
-- `options` <Tag :bordered="false" color="cyan">可选</Tag>: 包含可在创建对象实例时设置的选项属性的对象。可用属性如下：
+- `options` <va-tag :bordered="false" color="cyan">可选</va-tag>: 包含可在创建对象实例时设置的选项属性的对象。可用属性如下：
   - `type`：用以指定 `worker` 类型的 `DOMString` 值。该值可以是 `classic` 或 `module`. 如果未指定，将使用默认值 `classic`.
   - `credentials`：用以指定 `worker` 凭证的 `DOMString` 值。该值可以是 `omit`, `same-origin` 或 `include`。如果未指定，或者 `type` 是 `classic`, 将使用默认值 `omit` (不要求凭证)。
   - `name`：在 `DedicatedWorkerGlobalScope` 的情况下，用来表示 `worker` 的 `scope` 的一个 `DOMString` 值，**主要用于调试目的**。
@@ -312,7 +312,7 @@ const worker = new Worker('worker.js', {
 })
 ```
 
-### [Worker.postMessage()](https://developer.mozilla.org/zh-CN/docs/Web/API/Worker/postMessage) <Tag :bordered="false" color="cyan">宏任务</Tag>
+### [Worker.postMessage()](https://developer.mozilla.org/zh-CN/docs/Web/API/Worker/postMessage) <va-tag :bordered="false" color="cyan">宏任务</va-tag>
 
 <br/>
 
@@ -331,7 +331,7 @@ postMessage(message, transfer)
 
     如果未提供 `message` 参数，则解析器将抛出 `SyntaxError`。如果要传递给 `worker` 的数据不重要，可以显式传递 `null` 或 `undefined`。
 
-  - `transfer` <Tag :bordered="false" color="cyan">可选</Tag> <br/>
+  - `transfer` <va-tag :bordered="false" color="cyan">可选</va-tag> <br/>
     一个可选的、会被转移所有权的可转移对象数组。如果一个对象的所有权被转移，它将在发送它的上下文中变为不可用（中止），而仅在接收方的 `worker` 中可用。
 
     像 `ArrayBuffer`、`MessagePort` 或 `ImageBitmap` 类的实例才是可转移对象，才能够被转移。不能将 `null` 作为 `transfer` 的值。

@@ -1,6 +1,6 @@
 # Note 4
 
-<BackTop />
+<va-back-top />
 
 ## `never` & `void`
 

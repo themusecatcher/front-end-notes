@@ -1,6 +1,6 @@
 # `H5`
 
-<BackTop />
+<va-back-top />
 
 ## 移动端布局
 

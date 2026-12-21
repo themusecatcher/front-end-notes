@@ -1,6 +1,6 @@
-# 树图 echarts<Tag color="volcano" style="vertical-align: top; margin-left: 6px;">{{ pkg.dependencies.echarts }}</Tag>
+# 树图 echarts<va-tag color="volcano" style="vertical-align: top; margin-left: 6px;">{{ pkg.dependencies.echarts }}</va-tag>
 
-<BackTop />
+<va-back-top />
 
 > [监听DOM尺寸 useResizeObserver](https://themusecatcher.github.io/vue-amazing-ui/utils/functions/resize-observer.html)
 

@@ -1,6 +1,6 @@
 # Note 13
 
-<BackTop />
+<va-back-top />
 
 ## [Element: contextmenu event](https://developer.mozilla.org/zh-CN/docs/Web/API/Element/contextmenu_event) 禁止网页响应用户点击鼠标右键
 
@@ -142,16 +142,16 @@ onMounted(() => {
 
 - 事件属性
 
-  - `WheelEvent.deltaX` <Tag :bordered="false" color="cyan">只读</Tag>
+  - `WheelEvent.deltaX` <va-tag :bordered="false" color="cyan">只读</va-tag>
     返回一个浮点数（`double`），表示水平方向的滚动量。
 
-  - `WheelEvent.deltaY` <Tag :bordered="false" color="cyan">只读</Tag>
+  - `WheelEvent.deltaY` <va-tag :bordered="false" color="cyan">只读</va-tag>
     返回一个浮点数（`double`），表示垂直方向的滚动量。
 
-  - `WheelEvent.deltaZ` <Tag :bordered="false" color="cyan">只读</Tag>
+  - `WheelEvent.deltaZ` <va-tag :bordered="false" color="cyan">只读</va-tag>
     返回一个浮点数（`double`）表示 `z` 轴方向的滚动量。
 
-  - `WheelEvent.deltaMode` <Tag :bordered="false" color="cyan">只读</Tag>
+  - `WheelEvent.deltaMode` <va-tag :bordered="false" color="cyan">只读</va-tag>
     返回一个无符号长整型数（`unsigned long`），表示 `delta*` 值滚动量的单位。允许的值为：
 
     常量 | 值 | 描述

@@ -1,6 +1,6 @@
 # Note 16
 
-<BackTop />
+<va-back-top />
 
 ## `for...in` 和 `for...of`
 

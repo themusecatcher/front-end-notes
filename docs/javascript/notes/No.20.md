@@ -1,6 +1,6 @@
 # Note 20
 
-<BackTop />
+<va-back-top />
 
 ## [storage 事件](https://developer.mozilla.org/zh-CN/docs/Web/API/Window/storage_event)
 
@@ -51,15 +51,15 @@
 
 | 属性 | 类型 | 说明 |
 | :--- | :--- | :--- |
-| `target` <Tag :bordered="false" color="cyan">只读</Tag> | `EventTarget` | 事件目标，即 `window`（不在 `DOM` 树中） |
-| `type` <Tag :bordered="false" color="cyan">只读</Tag> | `DOMString` | 事件的类型 |
-| `bubbles` <Tag :bordered="false" color="cyan">只读</Tag> | `Boolean` | 事件通常是否会出现冒泡 |
-| `cancelable` <Tag :bordered="false" color="cyan">只读</Tag> | `Boolean` | 事件是否可取消 |
-| `key` <Tag :bordered="false" color="cyan">只读</Tag> | `DOMString (string)` | 被修改的键名；调用 `clear()` 时为 `null` |
-| `oldValue` <Tag :bordered="false" color="cyan">只读</Tag> | `DOMString (string)` | 修改前的旧值；新增键时为 `null` |
-| `newValue` <Tag :bordered="false" color="cyan">只读</Tag> | `DOMString (string)` | 修改后的新值；删除键或 `clear()` 时为 `null` |
-| `url` <Tag :bordered="false" color="cyan">只读</Tag> | `DOMString (string)` | 键更改的文档的地址 |
-| `storageArea` <Tag :bordered="false" color="cyan">只读</Tag> | `Storage` | 受影响的存储对象 |
+| `target` <va-tag :bordered="false" color="cyan">只读</va-tag> | `EventTarget` | 事件目标，即 `window`（不在 `DOM` 树中） |
+| `type` <va-tag :bordered="false" color="cyan">只读</va-tag> | `DOMString` | 事件的类型 |
+| `bubbles` <va-tag :bordered="false" color="cyan">只读</va-tag> | `Boolean` | 事件通常是否会出现冒泡 |
+| `cancelable` <va-tag :bordered="false" color="cyan">只读</va-tag> | `Boolean` | 事件是否可取消 |
+| `key` <va-tag :bordered="false" color="cyan">只读</va-tag> | `DOMString (string)` | 被修改的键名；调用 `clear()` 时为 `null` |
+| `oldValue` <va-tag :bordered="false" color="cyan">只读</va-tag> | `DOMString (string)` | 修改前的旧值；新增键时为 `null` |
+| `newValue` <va-tag :bordered="false" color="cyan">只读</va-tag> | `DOMString (string)` | 修改后的新值；删除键或 `clear()` 时为 `null` |
+| `url` <va-tag :bordered="false" color="cyan">只读</va-tag> | `DOMString (string)` | 键更改的文档的地址 |
+| `storageArea` <va-tag :bordered="false" color="cyan">只读</va-tag> | `Storage` | 受影响的存储对象 |
 
 ## [BroadcastChannel](https://developer.mozilla.org/zh-CN/docs/Web/API/BroadcastChannel)
 
@@ -221,7 +221,7 @@ broadcast('article:saved', { id: 1 }) // fn 不会执行
 
 | 属性 | 类型 | 说明 |
 | :--- | :--- | :--- |
-| `name` <Tag :bordered="false" color="cyan">只读</Tag> | `String` | 频道名称，与构造时传入的值一致 |
+| `name` <va-tag :bordered="false" color="cyan">只读</va-tag> | `String` | 频道名称，与构造时传入的值一致 |
 
 ### 实例方法
 

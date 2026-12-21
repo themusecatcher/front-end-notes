@@ -1,8 +1,8 @@
 /*
   远程读取 github 仓库中 package.json 文件中的 version 版本号
   方式一：
-  读取规则：https://api.github.com/repos/<username>/<repo>/contents/<file>?ref=<branch 可选，默认master>
-  return fetch('https://api.github.com/repos/themusecatcher/front-end-notes/contents/package.json?ref=master', {
+  读取规则：https://api.github.com/repos/<username>/<repo>/contents/<file>?ref=<branch 可选，默认仓库默认分支>
+  return fetch('https://api.github.com/repos/themusecatcher/front-end-notes/contents/package.json?ref=main', {
     headers: {
       // See https://docs.github.com/en/rest/overview/media-types
       Accept: 'application/vnd.github.v3.raw',
@@ -12,10 +12,10 @@
   })
   方式二：
   读取规则：https://raw.githubusercontent.com/<username>/<repo>/<branch>/<file>
-  return fetch('https://raw.githubusercontent.com/themusecatcher/front-end-notes/master/package.json')
+  return fetch('https://raw.githubusercontent.com/themusecatcher/front-end-notes/main/package.json')
 */
 export function fetchVersion () {
-  return fetch('https://api.github.com/repos/themusecatcher/front-end-notes/contents/package.json?ref=master', {
+  return fetch('https://api.github.com/repos/themusecatcher/front-end-notes/contents/package.json?ref=main', {
     headers: {
       // See https://docs.github.com/en/rest/overview/media-types
       Accept: 'application/vnd.github.v3.raw',

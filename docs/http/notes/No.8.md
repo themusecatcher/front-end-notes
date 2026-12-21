@@ -1,6 +1,6 @@
 # Note 8
 
-<BackTop />
+<va-back-top />
 
 ## CORS 深入：预检与凭证
 

@@ -1,6 +1,6 @@
 # Note 17
 
-<BackTop />
+<va-back-top />
 
 ## 为什么 `js` 中 `0.1 + 0.2 !== 0.3`？
 

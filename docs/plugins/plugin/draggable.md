@@ -1,6 +1,6 @@
-# 拖拽 vuedraggable@next<Tag color="volcano" style="vertical-align: top; margin-left: 6px;">{{ pkg.dependencies.vuedraggable }}</Tag>
+# 拖拽 vuedraggable@next<va-tag color="volcano" style="vertical-align: top; margin-left: 6px;">{{ pkg.dependencies.vuedraggable }}</va-tag>
 
-<BackTop />
+<va-back-top />
 
 <script lang="ts" setup>
 import pkg from '../../../package.json'
@@ -58,8 +58,8 @@ function onMove (evt: any, originalEvent: DragEvent) { // 拖拽move事件回调
 
 ## 设置相同的 group，即可实现两个拖拽区域按钮拖动交换
 
-<Space direction="vertical" :size="32">
-  <Card title="players (sort: false，不允许内部拖动排序，但可以拖动元素到外部 roles)">
+<va-space vertical :gap="32">
+  <va-card title="players (sort: false，不允许内部拖动排序，但可以拖动元素到外部 roles)">
     <!-- 参考文档：https://github.com/SortableJS/vue.draggable.next
     https://www.itxst.com/vue-draggable-next/tutorial.html -->
     <Draggable
@@ -72,17 +72,17 @@ function onMove (evt: any, originalEvent: DragEvent) { // 拖拽move事件回调
       @end="onEnd"
       :move="onMove">
       <template #item="{ element }">
-        <Button class="mr12 mb12">{{ element.name }} {{ element.id }}</Button>
+        <va-button class="mr12 mb12">{{ element.name }} {{ element.id }}</va-button>
       </template>
       <template #header>
-        <Button class="mr12" type="primary">header</Button>
+        <va-button class="mr12" type="primary">header</va-button>
       </template>
       <template #footer>
-        <Button type="primary">footer</Button>
+        <va-button type="primary">footer</va-button>
       </template>
     </Draggable>
-  </Card>
-  <Card title="roles (id 值为偶数不可拖动，奇数可拖动)">
+  </va-card>
+  <va-card title="roles (id 值为偶数不可拖动，奇数可拖动)">
     <Draggable
       animation="300"
       v-model="roles"
@@ -94,17 +94,17 @@ function onMove (evt: any, originalEvent: DragEvent) { // 拖拽move事件回调
       @end="onEnd"
       :move="onMove">
       <template #item="{ element }">
-        <Button class="mr12 mb12" :class="[element.id % 2 === 0 ? 'unmover' : 'mover']">{{ element.name }} {{ element.id }}</Button>
+        <va-button class="mr12 mb12" :class="[element.id % 2 === 0 ? 'unmover' : 'mover']">{{ element.name }} {{ element.id }}</va-button>
       </template>
       <template #header>
-        <Button class="mr12" type="primary">header</Button>
+        <va-button class="mr12" type="primary">header</va-button>
       </template>
       <template #footer>
-        <Button type="primary">footer</Button>
+        <va-button type="primary">footer</va-button>
       </template>
     </Draggable>
-  </Card>
-</Space>
+  </va-card>
+</va-space>
 
 <style lang="less" scoped>
 .mr12 {
@@ -121,7 +121,7 @@ function onMove (evt: any, originalEvent: DragEvent) { // 拖拽move事件回调
 <script lang="ts" setup>
 import { ref, watchEffect } from 'vue'
 import Draggable from 'vuedraggable'
-import { Space, Card, Button } from 'vue-amazing-ui' // pnpm i vue-amazing-ui
+import { Space as VaSpace, Card as VaCard, Button as VaButton } from 'vue-amazing-ui' // pnpm i vue-amazing-ui
 import 'vue-amazing-ui/css'
 
 const players = ref([
@@ -169,8 +169,8 @@ function onMove (evt: any, originalEvent: DragEvent) { // 拖拽move事件回调
 }
 </script>
 <template>
-  <Space direction="vertical" :size="32">
-    <Card title="players (sort: false，不允许内部拖动排序，但可以拖动元素到外部 roles)">
+  <va-space vertical :gap="32">
+    <va-card title="players (sort: false，不允许内部拖动排序，但可以拖动元素到外部 roles)">
       <!-- 参考文档：https://github.com/SortableJS/vue.draggable.next
       https://www.itxst.com/vue-draggable-next/tutorial.html -->
       <Draggable
@@ -183,17 +183,17 @@ function onMove (evt: any, originalEvent: DragEvent) { // 拖拽move事件回调
         @end="onEnd"
         :move="onMove">
         <template #item="{ element }">
-          <Button class="mr12 mb12">{{ element.name }} {{ element.id }}</Button>
+          <va-button class="mr12 mb12">{{ element.name }} {{ element.id }}</va-button>
         </template>
         <template #header>
-          <Button class="mr12" type="primary">header</Button>
+          <va-button class="mr12" type="primary">header</va-button>
         </template>
         <template #footer>
-          <Button type="primary">footer</Button>
+          <va-button type="primary">footer</va-button>
         </template>
       </Draggable>
-    </Card>
-    <Card title="roles (id 值为偶数不可拖动，奇数可拖动)">
+    </va-card>
+    <va-card title="roles (id 值为偶数不可拖动，奇数可拖动)">
       <Draggable
         animation="300"
         v-model="roles"
@@ -205,17 +205,17 @@ function onMove (evt: any, originalEvent: DragEvent) { // 拖拽move事件回调
         @end="onEnd"
         :move="onMove">
         <template #item="{ element }">
-          <Button class="mr12 mb12" :class="[element.id % 2 === 0 ? 'unmover' : 'mover']">{{ element.name }} {{ element.id }}</Button>
+          <va-button class="mr12 mb12" :class="[element.id % 2 === 0 ? 'unmover' : 'mover']">{{ element.name }} {{ element.id }}</va-button>
         </template>
         <template #header>
-          <Button class="mr12" type="primary">header</Button>
+          <va-button class="mr12" type="primary">header</va-button>
         </template>
         <template #footer>
-          <Button type="primary">footer</Button>
+          <va-button type="primary">footer</va-button>
         </template>
       </Draggable>
-    </Card>
-  </Space>
+    </va-card>
+  </va-space>
 </template>
 <style lang="less" scoped>
 .mr12 {

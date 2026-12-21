@@ -1,6 +1,6 @@
 # Note 8
 
-<BackTop />
+<va-back-top />
 
 ## [position](https://developer.mozilla.org/zh-CN/docs/Web/CSS/position)
 

@@ -1,6 +1,6 @@
 # Note 3
 
-<BackTop />
+<va-back-top />
 
 ## HTML 语义化
 

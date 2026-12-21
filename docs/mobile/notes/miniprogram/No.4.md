@@ -1,6 +1,6 @@
 # `Taro3` & `Vue3` & `typescript` & `less`
 
-<BackTop />
+<va-back-top />
 
 ## 参考文档
 

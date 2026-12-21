@@ -1,6 +1,6 @@
 # Note 7
 
-<BackTop />
+<va-back-top />
 
 ## Cookie 属性详解
 
@@ -58,7 +58,7 @@ Cookie 能否被发送，取决于 **域名匹配 + 路径匹配 + 未过期 + `
 
 - **跨站 `POST` 表单默认不带 `Lax` Cookie**，这会让「第三方站点提交回跳」的登录态失效；`303` 只改变跳转方式，**不会让最初的跨站 `POST` 带上 Cookie**。
 - **`iframe` 内嵌、跨站图片、跨站 `fetch` 默认都不带 `Lax` Cookie**，很多「登录态丢失」都是这个原因。
-- `SameSite` 只是纵深防御，防 `CSRF` 仍需 token 或同源校验；部分浏览器对刚设置不到 `2` 分钟的 Cookie 有宽限期，不要依赖。
+- `SameSite` 只是纵深防御，防 `CSRF` 仍需 token 或同源校验；部分浏览器对刚设置不到 `2` 分钟的 Cookie 有宽限期，不要依赖。`CSRF` 的攻击原理与完整防护见 [Note 10](/http/notes/No.10)。
 
 ### 五、安全前缀
 

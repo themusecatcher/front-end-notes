@@ -1,6 +1,6 @@
 # Note 5
 
-<BackTop />
+<va-back-top />
 
 ## 泛型（Generics）
 

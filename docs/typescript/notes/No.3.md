@@ -1,6 +1,6 @@
 # Note 3
 
-<BackTop />
+<va-back-top />
 
 ## `Extract<T, U>` & `Exclude<T, U>`
 

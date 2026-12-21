@@ -1,6 +1,6 @@
 # Note 6
 
-<BackTop />
+<va-back-top />
 
 ## HTTPS 与 TLS
 

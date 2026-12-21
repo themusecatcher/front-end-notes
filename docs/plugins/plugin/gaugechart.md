@@ -1,6 +1,6 @@
-# 引擎图 echarts<Tag color="volcano" style="vertical-align: top; margin-left: 6px;">{{ pkg.dependencies.echarts }}</Tag>
+# 引擎图 echarts<va-tag color="volcano" style="vertical-align: top; margin-left: 6px;">{{ pkg.dependencies.echarts }}</va-tag>
 
-<BackTop />
+<va-back-top />
 
 > [监听DOM尺寸 useResizeObserver](https://themusecatcher.github.io/vue-amazing-ui/utils/functions/resize-observer.html)
 
@@ -506,7 +506,7 @@ function getGaugeData () {
 ## 与动态数值双向绑定展示
 
 <GaugeChart :gaugeData="gaugeData2" :height="500" />
-<Slider v-model:value="currentValue" />
+<va-slider v-model:value="currentValue" />
 
 ::: details Show Code
 
@@ -526,7 +526,7 @@ watchEffect(() => {
 </script>
 <template>
   <GaugeChart :gaugeData="gaugeData" :height="500" />
-  <Slider v-model:value="currentValue" />
+  <va-slider v-model:value="currentValue" />
 </template>
 ```
 
@@ -550,8 +550,8 @@ watchEffect(() => {
 
 - **在软硬件环境较好，数据量不大的场景下，两种渲染器都可以适用**，并不需要太多纠结。
 - 在环境较差，出现性能问题需要优化的场景下，可以通过试验来确定使用哪种渲染器。比如有这些经验：
-  - <Tag :bordered="false" color="cyan">SVG</Tag>在**需要创建很多 `ECharts` 实例且浏览器易崩溃的情况下**（可能是因为 **`Canvas` 数量多导致内存占用超出手机承受能力**），可以使用 `SVG` 渲染器来进行改善。大略的说，如果图表运行在低端安卓机，或者我们在使用一些特定图表如 水球图 等，`SVG` 渲染器可能效果更好。
-  - <Tag :bordered="false" color="cyan">Canvas</Tag>**数据量较大（经验判断 > 1k）、较多交互时**，建议选择 `Canvas` 渲染器。
+  - <va-tag :bordered="false" color="cyan">SVG</va-tag>在**需要创建很多 `ECharts` 实例且浏览器易崩溃的情况下**（可能是因为 **`Canvas` 数量多导致内存占用超出手机承受能力**），可以使用 `SVG` 渲染器来进行改善。大略的说，如果图表运行在低端安卓机，或者我们在使用一些特定图表如 水球图 等，`SVG` 渲染器可能效果更好。
+  - <va-tag :bordered="false" color="cyan">Canvas</va-tag>**数据量较大（经验判断 > 1k）、较多交互时**，建议选择 `Canvas` 渲染器。
 
 我们强烈欢迎开发者们反馈给我们使用的体验和场景，帮助我们更好的做优化。
 

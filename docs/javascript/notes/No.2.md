@@ -1,6 +1,6 @@
 # Note 2
 
-<BackTop />
+<va-back-top />
 
 ## 向指定元素添加事件句柄（监听事件）[`EventTarget.addEventListener()`](https://developer.mozilla.org/zh-CN/docs/Web/API/EventTarget/addEventListener)
 
@@ -35,21 +35,21 @@ addEventListener(type, listener, useCapture)
 - 参数：
   - `type`：表示监听事件类型的**大小写敏感**的字符串。
   - `listener`：当所监听的事件类型触发时，会接收到一个事件通知（实现了 `Event` 接口的对象）对象。`listener` 必须是一个实现了 `EventListener` 接口的对象，或者是一个函数。有关回调本身的详细信息，请参阅事件监听回调
-  - `options` <Tag :bordered="false" color="cyan">可选</Tag>
+  - `options` <va-tag :bordered="false" color="cyan">可选</va-tag>
     一个指定有关 `listener` 属性的可选参数对象。可用的选项如下：
-    - `capture` <Tag :bordered="false" color="cyan">可选</Tag>
+    - `capture` <va-tag :bordered="false" color="cyan">可选</va-tag>
 
       一个布尔值，表示 `listener` 会在该类型的事件捕获阶段传播到该 `EventTarget` 时触发。
-    - `once` <Tag :bordered="false" color="cyan">可选</Tag>
+    - `once` <va-tag :bordered="false" color="cyan">可选</va-tag>
 
       一个布尔值，表示 `listener` 在添加之后最多只调用一次。如果为 `true`，`listener` 会在其被调用之后自动移除。
-    - `passive` <Tag :bordered="false" color="cyan">可选</Tag>
+    - `passive` <va-tag :bordered="false" color="cyan">可选</va-tag>
 
       一个布尔值，设置为 `true` 时，表示 `listener` 永远不会调用 `preventDefault()`。如果 `listener` 仍然调用了这个函数，客户端将会忽略它并抛出一个控制台警告。查看[使用 `passive` 改善滚屏性能](#使用-passive-改善滚屏性能)以了解更多。
-    - `signal` <Tag :bordered="false" color="cyan">可选</Tag>
+    - `signal` <va-tag :bordered="false" color="cyan">可选</va-tag>
 
       [`AbortSignal`](https://developer.mozilla.org/zh-CN/docs/Web/API/AbortSignal)，该 `AbortSignal` 的 `abort()` 方法被调用时，监听器会被移除。
-  - `useCapture` <Tag :bordered="false" color="cyan">可选</Tag>
+  - `useCapture` <va-tag :bordered="false" color="cyan">可选</va-tag>
   
     一个布尔值，表示在 `DOM` 树中注册了 `listener` 的元素，是否要先于它下面的 `EventTarget` 调用该 `listener`。当 `useCapture`（设为 `true`）时，沿着 `DOM` 树向上冒泡的事件不会触发 `listener`。当一个元素嵌套了另一个元素，并且两个元素都对同一事件注册了一个处理函数时，所发生的事件冒泡和事件捕获是两种不同的事件传播方式。事件传播模式决定了元素以哪个顺序接收事件。进一步的解释可以查看 `DOM Level 3` 事件及 `JavaScript` 事件顺序文档。如果没有指定，`useCapture` 默认为 `false`。
 
@@ -251,9 +251,9 @@ removeEventListener(type, listener, useCapture)
 
 - `type`：一个字符串，表示需要移除的事件类型。
 - `listener`：需要从目标事件移除的事件监听器函数。
-- `options` <Tag :bordered="false" color="cyan">可选</Tag>：一个指定事件侦听器特征的可选对象。可选项有：
+- `options` <va-tag :bordered="false" color="cyan">可选</va-tag>：一个指定事件侦听器特征的可选对象。可选项有：
   - `capture`: 一个布尔值，指定需要移除的事件监听器函数是否为捕获监听器。如果未指定此参数，默认值为 `false`。
-- `capture`: <Tag :bordered="false" color="cyan">可选</Tag>：一个布尔值，指定需要移除的事件监听器函数是否为捕获监听器。如果未指定此参数，默认值为 `false`。
+- `capture`: <va-tag :bordered="false" color="cyan">可选</va-tag>：一个布尔值，指定需要移除的事件监听器函数是否为捕获监听器。如果未指定此参数，默认值为 `false`。
 
 ### 示例：按条件移除监听器
 
@@ -462,7 +462,7 @@ requestIdleCallback(doWork)
 | `location.hash` | 包含块标识符的 `DOMString`，开头有一个 `#` |
 | `location.username` | 包含 `URL` 中域名前的用户名的一个 `DOMString` |
 | `location.password` | 包含 `URL` 域名前的密码的一个 `DOMString` |
-| `location.origin`<Tag :bordered="false" color="cyan">只读</Tag> | 包含页面来源的域名的标准形式 `DOMString` |
+| `location.origin`<va-tag :bordered="false" color="cyan">只读</va-tag> | 包含页面来源的域名的标准形式 `DOMString` |
 
 假设当前网页路由：`http://172.16.200.17:8080/agent`
 

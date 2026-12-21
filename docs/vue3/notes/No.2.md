@@ -1,6 +1,6 @@
 # Note 2
 
-<BackTop />
+<va-back-top />
 
 ## v-if vs. v-show​
 

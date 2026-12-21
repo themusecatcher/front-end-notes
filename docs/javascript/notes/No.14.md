@@ -1,6 +1,6 @@
 # Note 14
 
-<BackTop />
+<va-back-top />
 
 ## [`arguments` 对象](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Functions/arguments) 和 [剩余参数](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Functions/rest_parameters) `...args`
 
@@ -256,16 +256,28 @@ Function.prototype.myBind = function (context, ...args) {
   ```
 
 - **返回值影响**：  
-  - 若构造函数返回非对象值，则 `this` 仍指向实例。  
-  - 若返回对象，则该对象替代 `this` 成为实例。  
+  - 若构造函数返回**非原始值**（即对象，含函数、数组等），`new` 表达式的结果会是该对象，而不是新创建的实例（如返回普通对象时，`new Person() instanceof Person` 为 `false`）。  
+  - 若构造函数**未返回任何值**，或返回**原始值**（`string`、`number`、`boolean`、`symbol`、`bigint`、`null`、`undefined`），返回值会被忽略，`new` 表达式仍返回新创建的实例。  
+  - 注意：返回值只影响 `new` 表达式的结果，构造期间 `this` 始终指向新创建的实例。  
 
     ```js
+    // 返回非原始值（对象）：覆盖 new 表达式的结果
     function Person() {
       this.name = 'Alice'
-      return { name: 'Bob' } // 覆盖 this
+      return { name: 'Bob' }
     }
     const person = new Person()
     console.log(person.name) // "Bob"
+    console.log(person instanceof Person) // false
+
+    // 未返回任何值，或返回原始值（如 1、null、undefined）：均被忽略
+    function Animal() {
+      this.name = 'Cat'
+      return 1
+    }
+    const animal = new Animal()
+    console.log(animal.name) // "Cat"
+    console.log(animal instanceof Animal) // true
     ```
 
 ### **三、箭头函数中的 `this`**

@@ -1,6 +1,6 @@
 # Note 7
 
-<BackTop />
+<va-back-top />
 
 ## [isNaN()](https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Global_Objects/isNaN)
 

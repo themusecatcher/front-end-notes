@@ -1,6 +1,6 @@
 # Note 1
 
-<BackTop />
+<va-back-top />
 
 ## 百度地图
 

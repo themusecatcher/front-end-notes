@@ -1,6 +1,6 @@
 # Note 5
 
-<BackTop />
+<va-back-top />
 
 ## HTTP 版本演进
 
